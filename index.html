@@ -345,6 +345,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .inst-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 .inst-line{margin:10px 0 6px;font-size:13px;padding:9px 11px;border-radius:10px;background:var(--accent-soft);color:var(--text-2)}
 .auto-box{border:1px solid var(--accent,#6c5ce7);border-radius:12px;padding:12px 14px;background:var(--card-2)}
+.auto-rh{display:block;font-weight:400;font-size:12px;line-height:1.45;color:var(--text-3,var(--muted));margin-top:1px}
 .auto-why{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.55;color:var(--text-2)}
 .pill-ok{font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(34,160,90,.14);color:#1f8a4c;font-weight:600}
 .btn.small{padding:4px 10px;font-size:12.5px}
@@ -2160,7 +2161,7 @@ function openTrade(id, list) {
     </div>
     <label class="f">Setup<select class="sel" id="tr-setup"><option value="">— Select setup —</option>${st.setups.map(s => `<option value="${s.id}" ${s.id === a.setup ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
     ${AutoReview.box(t)}
-    ${setup && rulesOf(setup).length ? `<div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Setup rules met</span>${rulesOf(setup).map((r, i) => `<label class="row small" style="gap:8px;font-weight:500"><input type="checkbox" data-rule="${r.id}" ${(a.rules || []).includes(r.id) || (a.rules || []).includes(i) ? "checked" : ""}> ${esc(r.text)}</label>`).join("")}</div>` : ""}
+    ${setup && rulesOf(setup).length ? `<div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Setup rules met</span>${AutoReview.rulesBar(t, a, setup)}${rulesOf(setup).map((r, i) => `<label class="row small" style="gap:8px;font-weight:500;align-items:flex-start"><input type="checkbox" data-rule="${r.id}" ${(a.rules || []).includes(r.id) || (a.rules || []).includes(i) ? "checked" : ""} style="margin-top:3px"> <span>${esc(r.text)}${AutoReview.ruleHintHtml(a, setup, i)}</span></label>`).join("")}</div>` : ""}
     <div class="row"><span class="small" style="font-weight:600;color:var(--text-2)">Followed my plan?</span><div class="yn"><button class="y ${a.followed === true ? "on" : ""}" data-fol="1">Yes</button><button class="n ${a.followed === false ? "on" : ""}" data-fol="0">No</button></div>
       <span class="spacer"></span><label class="row small" style="font-weight:600;color:var(--text-2);gap:8px">Grade<select class="sel" id="tr-grade" style="min-width:90px">${["", ...GRADES].map(g => `<option value="${g}" ${(gradeOf(a) || "") === g ? "selected" : ""}>${g || "—"}</option>`).join("")}</select></label></div>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Mistakes</span><div>${st.mistakes.map(m => `<span class="chip sel-chip m ${(a.mistakes || []).includes(m) ? "on" : ""}" data-mis="${esc(m)}">${esc(m)}</span>`).join("")}</div></div>
@@ -2177,7 +2178,7 @@ function openTrade(id, list) {
   $("#tr-prev").onclick = () => go(-1); $("#tr-next").onclick = () => go(1);
   const after = () => { recomputeSoft(); };
   AutoReview.bindBox(t);
-  $("#tr-setup").onchange = e => { saveAnn(t, { setup: e.target.value || null, rules: [] }, true); recomputeSoft(); openTrade(t.id); };
+  $("#tr-setup").onchange = e => { saveAnn(t, { setup: e.target.value || null, rules: [] }, true); recomputeSoft(); openTrade(t.id); AutoReview.ensureRules(t).then(ok => { if (ok && App.drawerTrade === t.id) openTrade(t.id); }).catch(() => {}); };
   $$("[data-rule]").forEach(cb => cb.onchange = () => { saveAnn(t, { rules: $$("[data-rule]").filter(x => x.checked).map(x => x.dataset.rule) }); });
   $$("[data-fol]").forEach(b => b.onclick = () => { const v = b.dataset.fol === "1"; const nv = a.followed === v ? null : v; saveAnn(t, { followed: nv }, true); recomputeSoft(); openTrade(t.id); });
   $("#tr-grade").onchange = e => { saveAnn(t, { grade: e.target.value || null, rating: null }, true); recomputeSoft(); };
@@ -3273,9 +3274,9 @@ function analyze(sources, manualBySource = {}) {
 /* ===== 自動覆盤（PW）：自動建議 setup 及錯誤，由你按「接受」才寫入 ===== */
 // 股價來源：Twelve Data 免費 API（每分鐘 8 次、每日 800 次）。API key 只存在這部電腦的瀏覽器（localStorage），不會寫進程式碼或上載。
 const AutoReview = window.AutoReview = (() => {
-  const VERSION = 1;
+  const VERSION = 2;
   const LS = { key: "tj.auto.tdkey", cfg: "tj.auto.cfg" };
-  const DEF_CFG = { account: 20000, maxPosPct: 20, maxRiskPct: 1, maxPerDay: 5, revengeMin: 30, maxOpen: 10, lossStop: 7, skip: "VOO,QQQ,TQQQ,SPYM,SPYL,QQQM,VUAA" };
+  const DEF_CFG = { account: 20000, maxPosPct: 20, maxRiskPct: 1, maxPerDay: 5, revengeMin: 30, maxOpen: 10, lossStop: 7, skip: "VOO,QQQ,TQQQ,SPYM,SPYL,QQQM,VUAA", autoRules: true };
   // 自動錯誤 → 網站錯誤標籤（新標籤會在接受時自動加入 Settings）
   const MISTAKES = {
     offplan: "Off-plan setup", chased: "Chased entry", against: "Traded against trend", heldloser: "Held loser too long",
@@ -3474,6 +3475,168 @@ const AutoReview = window.AutoReview = (() => {
     return out;
   }
 
+  /* ---------- Setup 規則逐條檢查（只用日線，盤中規則標示「無法判斷」） ---------- */
+  // 每個 setup 的規則按 ONENOTE_SETUPS 的次序；回傳 [ok, why]，ok：1 符合、0 不符合、null 無法判斷
+  function ruleChecks(sid, t, b, mkt) {
+    const o0 = ONENOTE_SETUPS.find(s => s.id === sid); if (!o0 || !b) return null;
+    const I = indicators(b), i = idxOn(b, t.date), p = i - 1;
+    if (i < 0 || p < 60) return null;
+    const c = b.c, h = b.h, l = b.l, o = b.o, v = b.v, E = t.entry, L = t.dir > 0;
+    const volX = I.v50[p] ? v[i] / I.v50[p] : 0, gap = o[i] / c[p] - 1, atrPct = I.atr[p] / c[p];
+    const stage2 = I.s200[p] !== null && c[p] > I.s200[p] && I.s50[p] > I.s200[p];
+    const ret = t.exit !== null && t.exit !== undefined && t.entry ? t.dir * (t.exit / t.entry - 1) : null;
+    const closed = !t.open && ret !== null;
+    const Y = w => [1, w], N = w => [0, w], U = w => [null, w];
+    const yn = (cond, yes, no) => cond ? Y(yes) : N(no);
+    const NA = U("盤中／消息資料，日線無法判斷");
+    // 整理區（base）：15–65 日、深度 8–35%
+    let base = null;
+    for (const len of [15, 25, 40, 65]) { const bh = maxOf(h, p - len, p), bl = minOf(l, p - len, p), d = bh / bl - 1; if (d >= 0.08 && d <= 0.35) { base = { len, bh, bl, d }; break; } }
+    const hi10 = maxOf(h, p - 10, p), lo10 = minOf(l, p - 10, p);
+    const stopDay = (lvl, lab) => {
+      if (!closed) return U("仍持倉");
+      if (ret >= 0) return U("賺錢離場，未觸發止損");
+      return L ? yn(t.exit >= lvl * 0.99, `虧損離場價 ${f2(t.exit)} 約在${lab} ${f2(lvl)}`, `離場價 ${f2(t.exit)} 低於${lab} ${f2(lvl)}，止損太遲`)
+               : yn(t.exit <= lvl * 1.01, `虧損離場價 ${f2(t.exit)} 約在${lab} ${f2(lvl)}`, `離場價 ${f2(t.exit)} 高於${lab} ${f2(lvl)}，止損太遲`);
+    };
+    const run63 = c[p] / c[p - 63] - 1, lo252 = minOf(l, p - 252, p), hi252 = maxOf(h, p - 252, p);
+    const exitIdx = t.exitTime ? idxOn(b, t.exitTime.slice(0, 10)) : -1;
+    const R = {
+      "on-01": [
+        () => base && stage2 ? Y(`Stage 2，入場前 ${base.len} 日整理，深度 ${(base.d * 100).toFixed(0)}%`) : N(stage2 ? "入場前沒有 8–35% 的整理區" : "不是 Stage 2 上升趨勢"),
+        () => { const up = c[p] / lo252 - 1; return up >= 2 ? N(`已由一年低位升 ${pct(up)}，較可能是後期 base`) : up <= 1 ? Y(`由一年低位升 ${pct(up)}，仍屬較早期`) : U(`由一年低位升 ${pct(up)}，請看圖數 base`); },
+        () => yn(volX >= 1.3, `入場當日成交量為 50 日均量 ${volX.toFixed(1)} 倍`, `入場當日成交量只有 50 日均量 ${volX.toFixed(1)} 倍`),
+        () => base ? yn(E < base.bh && E >= base.bh * 0.97, `入場價 ${f2(E)} 在突破點 ${f2(base.bh)} 下方 3% 內`, `入場價 ${f2(E)} 不是突破點 ${f2(base.bh)} 前的提前進場`) : U("找不到突破點"),
+        () => I.e21[p] ? yn(l[i] <= I.e21[p] * 1.02 && E >= I.e21[p] * 0.99, `入場當日回踩 21 EMA（${f2(I.e21[p])}）`, `入場當日沒有回踩 21 EMA（${f2(I.e21[p])}）`) : U("數據不足"),
+        () => base ? yn(E <= base.bh * 1.05, `入場價離突破點 ${pct(E / base.bh - 1)}`, `入場價離突破點 ${pct(E / base.bh - 1)}（> 5%）`) : U("找不到突破點"),
+        () => !closed ? U("仍持倉") : ret >= 0 ? U("賺錢離場，未觸發止損") : yn(ret >= -0.07, `虧損 ${pct(ret)}，在 7% 內止損`, `虧損 ${pct(ret)}，超過 7%`)
+      ],
+      "on-02": [
+        () => { const mi = mkt ? idxOn(mkt, t.date) : -1; if (mi < 260) return U("沒有大市數據"); let dd = 0; for (let k = mi - 63; k <= mi - 1; k++) dd = Math.min(dd, mkt.c[k] / maxOf(mkt.c, k - 252, k) - 1); return yn(dd <= -0.1, `QQQ 過去 3 個月最大回撤 ${pct(dd)}`, `QQQ 過去 3 個月最大回撤只有 ${pct(dd)}`); },
+        () => U("沒有板塊數據，請看同板塊是否一起轉強"),
+        () => { const ma = [I.e10[p], I.e21[p], I.s50[p]], sp = (Math.max(...ma) - Math.min(...ma)) / c[p]; return yn(sp <= 0.04 && c[p] > Math.max(...ma), `10/21/50 均線相差 ${(sp * 100).toFixed(1)}%，股價在上方`, `均線相差 ${(sp * 100).toFixed(1)}%` + (c[p] > Math.max(...ma) ? "" : "，股價未在全部均線上方")); },
+        () => E >= hi10 * 0.99 ? Y(`入場價突破 10 日高位 ${f2(hi10)}`) : I.e21[p] && l[i] <= I.e21[p] * 1.02 ? Y("回踩 21 EMA 進場") : N("入場時未見清晰 pivot 或回踩"),
+        () => { const k = Math.min(b.c.length - 1, i + 10); if (k <= i + 3) return U("入場後數據不足"); return yn(I.e10[k] > I.e21[k] && I.e21[k] > I.s50[k], "入場後 10 日內 10 > 21 > 50 均線向上發散", "入場後 10 日均線未向上發散"); }
+      ],
+      "on-03": [
+        () => { const hi40 = maxOf(h, p - 40, p), lo60 = minOf(l, p - 60, p - 5); return yn(hi40 / lo60 >= 2, `8 週內由 ${f2(lo60)} 升至 ${f2(hi40)}（${pct(hi40 / lo60 - 1)}）`, `8 週內最多升 ${pct(hi40 / lo60 - 1)}（未到 100%）`); },
+        () => { const hi40 = maxOf(h, p - 40, p); let k = p; while (k > p - 40 && h[k] < hi40) k--; const days = p - k, pb = c[p] / hi40 - 1; return yn(pb >= -0.25 && days >= 4 && days <= 16, `由高位回調 ${pct(pb)}，橫行 ${days} 日`, `由高位回調 ${pct(pb)}，橫行 ${days} 日（要求 ≤ 25%、5 日至 3 週）`); },
+        () => { let up = 0, dn = 0; for (let k = p - 9; k <= p; k++) c[k] >= c[k - 1] ? up += v[k] : dn += v[k]; const v5 = (v[p] + v[p - 1] + v[p - 2] + v[p - 3] + v[p - 4]) / 5, vPrev = (v[p - 5] + v[p - 6] + v[p - 7] + v[p - 8] + v[p - 9]) / 5; return yn(v5 < vPrev && up > dn, "整理期成交量遞減，上漲日量大於下跌日", [v5 < vPrev ? "" : "成交量沒有遞減", up > dn ? "" : "下跌日量較大"].filter(Boolean).join("；")); },
+        () => yn(atrPct < 0.08 && I.atr[p] < I.atr[p - 10], `ATR 為股價 ${(atrPct * 100).toFixed(1)}%，並在下降`, `ATR 為股價 ${(atrPct * 100).toFixed(1)}%` + (I.atr[p] < I.atr[p - 10] ? "" : "，未有下降")),
+        () => yn(E >= hi10 * 0.99 && volX >= 1.3, `入場價突破前高 ${f2(hi10)}，成交量 ${volX.toFixed(1)} 倍`, `突破前高 ${f2(hi10)}：${E >= hi10 * 0.99 ? "是" : "否"}；成交量 ${volX.toFixed(1)} 倍`),
+        () => { const v20 = (I.v50[p] || 0), ok = c[p] > 5 && v20 > 250000 && I.s50[p] > (I.s200[p] || Infinity); return ok ? Y("股價 > $5、均量 > 25 萬、50MA > 200MA（市值未核對）") : N("股價／成交量／均線未符合篩選條件"); }
+      ],
+      "on-04": [
+        () => { const hi63 = maxOf(h, p - 63, p - 10), lo20 = minOf(l, p - 20, p); return yn(lo20 / hi63 - 1 <= -0.15, `之前由高位 ${f2(hi63)} 跌至 ${f2(lo20)}（${pct(lo20 / hi63 - 1)}）`, "之前沒有明顯下跌延伸"); },
+        () => yn(I.e21[p] && c[p] > I.e21[p] && minOf(l, p - 5, p) <= I.e21[p] * 1.01, "股價回踩 21 EMA 後再站上", "未見回踩 21 EMA 再站上"),
+        () => yn(I.atr[p] < I.atr[p - 10], "ATR 下降（波動收縮）", "ATR 沒有下降"),
+        () => { const mi = mkt ? idxOn(mkt, t.date) : -1; if (mi < 1) return U("沒有大市數據"); const s = c[i] / c[p] - 1, m = mkt.c[mi] / mkt.c[mi - 1] - 1; return yn(s > m, `入場當日個股 ${pct(s)}，大市 ${pct(m)}`, `入場當日個股 ${pct(s)}，未跑贏大市 ${pct(m)}`); },
+        () => yn(E >= hi10, `入場價突破 10 日高位 ${f2(hi10)}`, `入場價未突破 10 日高位 ${f2(hi10)}`),
+        () => U("請看週線位置"),
+        () => gap >= 0.05 ? U(`跳空 ${pct(gap)}，請核對有沒有催化劑`) : Y(`沒有大跳空（${pct(gap)}）`),
+        () => U("賣出規則，請按週線判斷")
+      ],
+      "on-05": [
+        () => { const ch = c[i] / c[p] - 1; return yn((ch >= 0.1 || gap >= 0.08) && volX >= 3, `入場當日 ${pct(ch)}，成交量 ${volX.toFixed(1)} 倍`, `入場當日 ${pct(ch)}，成交量 ${volX.toFixed(1)} 倍（要求 ≥ 10%、大量）`); },
+        () => U("請核對催化劑（業績／消息）"),
+        () => { const r = c[p] / c[p - 60] - 1; return yn(r < 0.3, `之前 3 個月只升 ${pct(r)}`, `之前 3 個月已升 ${pct(r)}`); },
+        () => NA,
+        () => yn(E >= o[i], `入場價 ${f2(E)} 高於開市價 ${f2(o[i])}`, `入場價 ${f2(E)} 低於開市價 ${f2(o[i])}`),
+        () => stopDay(l[i], "入場當日低位"),
+        () => NA
+      ],
+      "on-06": [
+        () => yn(run63 >= 0.3, `3 個月升幅 ${pct(run63)}`, `3 個月升幅只有 ${pct(run63)}（不似領漲股）`),
+        () => { const w = hi10 / lo10 - 1; let vs = 0; for (let k = p - 9; k <= p; k++) vs += v[k]; return yn(w <= 0.15 && vs / 10 < (I.v50[p] || Infinity), `2 週整理幅度 ${pct(w)}，成交量低於均量`, `2 週整理幅度 ${pct(w)}` + (vs / 10 < (I.v50[p] || Infinity) ? "" : "，成交量沒有收縮")); },
+        () => yn(E >= hi10 * 0.99, `入場價突破整理高位 ${f2(hi10)}`, `入場價未突破整理高位 ${f2(hi10)}`),
+        () => yn(E - l[i] <= I.atr[p], `入場價離當日低位 ${f2(E - l[i])}，在 ATR ${f2(I.atr[p])} 內`, `入場價離當日低位 ${f2(E - l[i])}，大於 ATR ${f2(I.atr[p])}`),
+        () => { const ex = (t.fills || []).filter(f => f.side === (L ? "S" : "B")).sort((a, x) => a.t < x.t ? -1 : 1); if (!ex.length) return U("未有賣出"); const d = (Date.parse(ex[0].t) - Date.parse(t.entryTime)) / 864e5; if (ex.length === 1 && !t.open) return N("一次過全部賣出，沒有分批止賺"); return yn(d <= 7, `首次賣出在入場後 ${d.toFixed(0)} 日`, `首次賣出在入場後 ${d.toFixed(0)} 日`); },
+        () => { if (!closed || exitIdx < 1) return U("仍持倉"); const below = c[exitIdx] < I.e10[exitIdx] || c[exitIdx - 1] < I.e21[exitIdx - 1]; return ret < 0 ? U("虧損離場，屬止損") : yn(below, "離場時收市已跌破 10 / 20 日均線", "離場時收市仍在 10 日均線上方"); }
+      ],
+      "on-07": [
+        () => { const w = maxOf(h, p - 20, p) / minOf(l, p - 20, p - 1) - 1; return yn(w <= 0.25, `入場前 4 週波幅 ${pct(w)}（整理中）`, `入場前 4 週波幅 ${pct(w)}`); },
+        () => { const low20 = minOf(l, p - 20, p); return l[i] < low20 ? Y(`入場當日跌穿 20 日低位 ${f2(low20)}`) : I.s50[p] && l[i] < I.s50[p] ? Y(`入場當日跌穿 50 MA ${f2(I.s50[p])}`) : N("入場當日沒有跌穿前低或 50 MA"); },
+        () => yn(volX >= 1.2 && c[i] > Math.min(minOf(l, p - 20, p), I.s50[p] || Infinity), `跌穿當日成交量 ${volX.toFixed(1)} 倍，收市收復`, `成交量 ${volX.toFixed(1)} 倍` + (c[i] > minOf(l, p - 20, p) ? "" : "，收市未收復")),
+        () => { const m = hm(t.entryTime); return yn(m >= 600 && m <= 660, `入場時間 ${t.entryTime.slice(11, 16)}（美東）`, `入場時間 ${t.entryTime.slice(11, 16)}，不在開市後 30–90 分鐘`); },
+        () => { const sup = Math.min(minOf(l, p - 20, p), I.s50[p] || Infinity); return yn(E > sup, `入場價 ${f2(E)} 高於支撐 ${f2(sup)}`, `入場價 ${f2(E)} 未收復支撐 ${f2(sup)}`); },
+        () => yn((E - l[i]) / E <= 0.03, `入場價離當日低位 ${pct((E - l[i]) / E).replace("+", "")}`, `入場價離當日低位 ${pct((E - l[i]) / E).replace("+", "")}（> 3%）`)
+      ],
+      "on-08": [
+        () => yn(gap <= -0.05 && [I.s50[p], I.e21[p]].some(m => m && Math.abs(l[i] / m - 1) <= 0.03), `跳空 ${pct(gap)}，低位接近均線（未核對業績日）`, `跳空 ${pct(gap)}，未見落在均線支撐`),
+        () => yn(c[i] > o[i], "當日收市高於開市（有收復）", "當日收市低於開市"),
+        () => stopDay(l[i], "入場當日低位")
+      ],
+      "on-09": [
+        () => yn(b.d.length < 4900 && i < 500, `數據顯示上市約 ${Math.round(i / 21)} 個月`, "上市已超過 2 年"),
+        () => { const ipoHi = maxOf(h, 5, p); return yn(E >= ipoHi * 0.97 && volX >= 1.3, `突破上市高位 ${f2(ipoHi)}，成交量 ${volX.toFixed(1)} 倍`, `突破上市高位 ${f2(ipoHi)}：${E >= ipoHi * 0.97 ? "是" : "否"}；成交量 ${volX.toFixed(1)} 倍`); },
+        () => U("請按減半的 HTF 條件看圖")
+      ],
+      "on-10": [
+        () => { const up = c[p] / minOf(c, p - 10, p); return yn(up >= 2, `入場前 10 日升 ${pct(up - 1)}`, `入場前 10 日只升 ${pct(up - 1)}`); },
+        () => { let n = 0; for (let k = p; k > p - 10 && c[k] > c[k - 1]; k--) n++; return yn(n >= 2, `做空前已連升 ${n} 日`, "做空時屬急升第 1 天"); },
+        () => U("請核對有沒有消息"),
+        () => yn(c[p] < (h[p] + l[p]) / 2 || c[i] < o[i], "已出現弱勢（收市在當日下半部／陰燭）", "未見弱勢跡象"),
+        () => NA,
+        () => stopDay(h[i], "入場當日高位"),
+        () => NA
+      ],
+      "on-11": [
+        () => { const d5 = c[p] / maxOf(c, p - 5, p) - 1; return yn(d5 <= -0.25, `入場前 5 日下跌 ${pct(d5)}`, `入場前 5 日只跌 ${pct(d5)}`); },
+        () => NA,
+        () => stopDay(l[i], "入場當日低位")
+      ],
+      "on-12": [
+        () => yn(hi252 / lo252 >= 2, `過去一年曾升 ${pct(hi252 / lo252 - 1)}（後期股）`, `過去一年只升 ${pct(hi252 / lo252 - 1)}`),
+        () => { let hit = false; for (let k = p - 4; k <= i; k++) if (c[k] < I.e21[k] && c[k - 1] >= I.e21[k - 1] && v[k] >= (I.v50[k - 1] || Infinity) * 1.2) hit = true; return yn(hit, "近 5 日放量跌穿 21 EMA", "近 5 日沒有放量跌穿 21 EMA"); },
+        () => U("請看圖：縮量反彈至 20 EMA 後回落"),
+        () => yn(I.s50[p] && c[p] < I.s50[p], `收市低於 50 MA（${f2(I.s50[p])}）`, `收市仍在 50 MA（${f2(I.s50[p])}）上方`),
+        () => yn(I.e21[p] && h[i] >= I.e21[p] * 0.98 && E < I.e21[p] && I.e21[p] < I.e21[p - 5], "反彈至下降中的 21 EMA 後失敗", "未見反彈至下降均線失敗"),
+        () => U("回補規則，請看圖")
+      ],
+      "on-13": [
+        () => { const r = c[p] / c[p - 10] - 1; return yn(r >= 0.3 && I.s50[p] > (I.s200[p] || Infinity), `上升趨勢中 10 日再升 ${pct(r)}`, `10 日升幅 ${pct(r)}`); },
+        () => { let n = 0; for (let k = p - 4; k <= p; k++) if (c[k] / c[k - 1] - 1 >= 0.03 && v[k] > (I.v50[k - 1] || Infinity)) n++; return yn(n >= 3, `近 5 日有 ${n} 根大陽線伴隨大量`, `近 5 日只有 ${n} 根大陽線伴隨大量`); },
+        () => { let g = 0; for (let k = p - 4; k <= p; k++) if (o[k] > h[k - 1]) g++; return yn(g >= 2, `近 5 日有 ${g} 次跳空高開`, `近 5 日只有 ${g} 次跳空高開`); },
+        () => U("請看圖判斷"),
+        () => U("請看圖判斷")
+      ]
+    }[sid];
+    if (!R) return null;
+    return o0.rules.map((txt, k) => { try { const r = R[k] ? R[k]() : U("未有自動規則"); return [r[0], String(r[1] || "")]; } catch (e) { return [null, "數據不足"]; } });
+  }
+  const normRule = s => String(s || "").replace(/\s+/g, "").toLowerCase();
+  // 把檢查結果對應到該 setup 現時的規則（用文字對應；改過字的規則會顯示「無法判斷」）
+  function ruleHints(a, setup) {
+    const rc = a && a.auto && a.auto.rc && a.auto.rc[setup.id]; if (!rc) return null;
+    const o0 = ONENOTE_SETUPS.find(s => s.id === setup.id); if (!o0) return null;
+    const byText = {}; o0.rules.forEach((tx, k) => { byText[normRule(tx)] = rc[k]; });
+    return rulesOf(setup).map(r => byText[normRule(r.text)] || null);
+  }
+  function okRuleIds(a, setup) { const h = ruleHints(a, setup); return h ? rulesOf(setup).filter((r, k) => h[k] && h[k][0] === 1).map(r => r.id) : null; }
+  function ruleHintHtml(a, setup, k) {
+    const h = ruleHints(a, setup); if (!h || !h[k]) return "";
+    const [ok, why] = h[k], ic = ok === 1 ? `<span class="pos" title="自動檢查：符合">✓</span>` : ok === 0 ? `<span class="neg" title="自動檢查：不符合">✗</span>` : `<span class="muted" title="自動檢查：無法判斷">？</span>`;
+    return `<span class="auto-rh">${ic} ${esc(why)}</span>`;
+  }
+  function rulesBar(t, a, setup) {
+    const h = ruleHints(a, setup); if (!h) return "";
+    const n1 = h.filter(x => x && x[0] === 1).length, n0 = h.filter(x => x && x[0] === 0).length, nu = h.length - n1 - n0;
+    return `<div class="row small" style="gap:8px;margin:2px 0 4px"><span class="muted">自動檢查：✓ ${n1}　✗ ${n0}　？ ${nu}</span><span class="spacer"></span><button class="btn small" id="au-rules">按自動檢查勾選</button></div>`;
+  }
+  function applyRules(t) {
+    const a = App.annMap[t.id] || {}, setup = settings().setups.find(s => s.id === a.setup); if (!setup) return false;
+    const ids = okRuleIds(a, setup); if (!ids) return false;
+    saveAnn(t, { rules: ids }, true); return true;
+  }
+  // 改了 setup 後：用已快取的股價即時補做該 setup 的規則檢查（不會連網）
+  async function ensureRules(t) {
+    const a = App.annMap[t.id] || {}; if (!a.setup || !a.auto || (a.auto.rc && a.auto.rc[a.setup])) return false;
+    const c1 = await pGet(tdSymbol(t.symbol)), cm = await pGet("QQQ"); if (!c1 || !c1.bars) return false;
+    const rc = ruleChecks(a.setup, t, c1.bars, cm && cm.bars); if (!rc) return false;
+    const cur = App.annMap[t.id] || {}; saveAnn(t, { auto: { ...cur.auto, rc: { ...(cur.auto.rc || {}), [a.setup]: rc } } }, true);
+    return true;
+  }
+
   /* ---------- 執行 ---------- */
   let running = false;
   const status = msg => {
@@ -3511,10 +3674,15 @@ const AutoReview = window.AutoReview = (() => {
           const b = bars[t.symbol] || null;
           const cls = b ? classify(t, b, mkt) : { setup: null, conf: "低", why: [priceable(t.symbol) ? "沒有股價數據" : "非美股代碼，沒有股價數據"], nodata: true };
           auto = { v: VERSION, at: Date.now(), setup: cls.setup, conf: cls.conf, why: cls.why, nodata: !!cls.nodata, mistakes: mistakes(t, b, cls, all, C), open: !!t.open };
+          if (b) { const rc = {}; [cls.setup, (App.annMap[t.id] || {}).setup].forEach(sid => { if (sid && !rc[sid]) { const r = ruleChecks(sid, t, b, mkt); if (r) rc[sid] = r; } }); if (Object.keys(rc).length) auto.rc = rc; }
         }
         const prev = (App.annMap[t.id] || {}).auto;
         if (prev && prev.done && prev.setup === auto.setup) auto.done = prev.done;
         App.annMap[t.id] = { ...(App.annMap[t.id] || {}), auto };
+        { // 已選 setup 但未勾任何規則 → 按自動檢查勾選（不會改動你已勾的規則）
+          const a2 = App.annMap[t.id], st2 = a2.setup && C.autoRules !== false && !(a2.rules || []).length ? settings().setups.find(s => s.id === a2.setup) : null;
+          const ids = st2 ? okRuleIds(a2, st2) : null; if (ids && ids.length) App.annMap[t.id] = { ...a2, rules: ids };
+        }
         (byDate[t.date] = byDate[t.date] || []).push(t.id);
       }
       for (const [d, ids] of Object.entries(byDate)) {
@@ -3539,7 +3707,9 @@ const AutoReview = window.AutoReview = (() => {
     if (what !== "dismiss") {
       if ((what === "all" || what === "setup") && au.setup) {
         if (!settings().setups.some(s => s.id === au.setup)) { const o = ONENOTE_SETUPS.find(x => x.id === au.setup); if (o) saveSetups([...settings().setups, { ...o, rules: rulesOf(o) }]); }
-        patch.setup = au.setup; patch.rules = a.setup === au.setup ? a.rules : [];
+        patch.setup = au.setup;
+        const so = settings().setups.find(s => s.id === au.setup), okIds = so ? okRuleIds({ auto: au }, so) : null;
+        patch.rules = a.setup === au.setup && (a.rules || []).length ? a.rules : (okIds || []);
       }
       if ((what === "all" || what === "mistakes") && au.mistakes.length) {
         const labels = au.mistakes.map(m => m.label), st = settings();
@@ -3571,6 +3741,7 @@ const AutoReview = window.AutoReview = (() => {
   }
   function bindBox(t) {
     $$("[data-au]").forEach(bn => bn.onclick = () => { accept(t, bn.dataset.au); setTimeout(() => openTrade(t.id), 80); });
+    const rb = $("#au-rules"); if (rb) rb.onclick = () => { if (applyRules(t)) { recomputeSoft(); openTrade(t.id); UI.toast("已按自動檢查勾選規則，你仍可逐項修改"); } };
     const r1 = $("#au-run1"); if (r1) r1.onclick = () => run({ ids: [t.id], force: true }).then(() => openTrade(t.id));
   }
   function exportReview(trades) {
@@ -3598,16 +3769,17 @@ const AutoReview = window.AutoReview = (() => {
         <label class="f">虧損後幾分鐘內再入場算報復交易<input class="inp" id="au-rev" inputmode="numeric" value="${esc(C.revengeMin)}"></label>
       </div>
       <label class="f">不覆盤的長線投資（逗號分隔）<input class="inp" id="au-skip" value="${esc(C.skip)}"></label>
+      <label class="row small" style="gap:8px"><input type="checkbox" id="au-autorules" ${C.autoRules !== false ? "checked" : ""}> 已選 setup 但未勾規則的交易，自動按檢查結果勾選「Setup rules met」</label>
       <div class="row"><button class="btn ghost" id="au-clear">清除股價快取</button><span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" id="au-save">儲存</button></div></div>`);
     $("#au-save").onclick = () => {
       setKey($("#au-key").value);
       const n = id => { const v = parseFloat($(id).value); return v > 0 ? v : undefined; };
-      setCfg({ account: n("#au-acct") ?? C.account, maxPosPct: n("#au-pos") ?? C.maxPosPct, maxRiskPct: n("#au-risk") ?? C.maxRiskPct, lossStop: n("#au-loss") ?? C.lossStop, maxPerDay: n("#au-day") ?? C.maxPerDay, revengeMin: n("#au-rev") ?? C.revengeMin, skip: $("#au-skip").value });
+      setCfg({ account: n("#au-acct") ?? C.account, maxPosPct: n("#au-pos") ?? C.maxPosPct, maxRiskPct: n("#au-risk") ?? C.maxRiskPct, lossStop: n("#au-loss") ?? C.lossStop, maxPerDay: n("#au-day") ?? C.maxPerDay, revengeMin: n("#au-rev") ?? C.revengeMin, skip: $("#au-skip").value, autoRules: $("#au-autorules").checked });
       closeModal(); UI.toast("已儲存自動覆盤設定");
     };
     $("#au-clear").onclick = async () => { const db = await openP(); db.transaction("bars", "readwrite").objectStore("bars").clear(); UI.toast("已清除股價快取"); };
   }
-  return { run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
+  return { ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
 })();
 
 /* ===== Autocorrect: fixes common misspellings as you type (Backspace right after a fix undoes it) ===== */
