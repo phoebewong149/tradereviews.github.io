@@ -2178,7 +2178,8 @@ function openTrade(id, list) {
   $("#tr-prev").onclick = () => go(-1); $("#tr-next").onclick = () => go(1);
   const after = () => { recomputeSoft(); };
   AutoReview.bindBox(t);
-  $("#tr-setup").onchange = e => { saveAnn(t, { setup: e.target.value || null, rules: [] }, true); recomputeSoft(); openTrade(t.id); AutoReview.ensureRules(t).then(ok => { if (ok && App.drawerTrade === t.id) openTrade(t.id); }).catch(() => {}); };
+  AutoReview.autoTick(t).then(ok => { if (ok && App.drawerTrade === t.id) openTrade(t.id); }).catch(() => {});
+  $("#tr-setup").onchange = e => { saveAnn(t, { setup: e.target.value || null, rules: [], rulesAuto: false }, true); recomputeSoft(); openTrade(t.id); AutoReview.autoTick(t).then(ok => { if (ok && App.drawerTrade === t.id) openTrade(t.id); }).catch(() => {}); };
   $$("[data-rule]").forEach(cb => cb.onchange = () => { saveAnn(t, { rules: $$("[data-rule]").filter(x => x.checked).map(x => x.dataset.rule) }); });
   $$("[data-fol]").forEach(b => b.onclick = () => { const v = b.dataset.fol === "1"; const nv = a.followed === v ? null : v; saveAnn(t, { followed: nv }, true); recomputeSoft(); openTrade(t.id); });
   $("#tr-grade").onchange = e => { saveAnn(t, { grade: e.target.value || null, rating: null }, true); recomputeSoft(); };
@@ -3626,7 +3627,17 @@ const AutoReview = window.AutoReview = (() => {
   function applyRules(t) {
     const a = App.annMap[t.id] || {}, setup = settings().setups.find(s => s.id === a.setup); if (!setup) return false;
     const ids = okRuleIds(a, setup); if (!ids) return false;
-    saveAnn(t, { rules: ids }, true); return true;
+    saveAnn(t, { rules: ids, rulesAuto: true }, true); return true;
+  }
+  // 自動剔：已選 setup、未剔任何規則、而且未曾自動剔過（你自己取消的不會再被剔回）
+  async function autoTick(t) {
+    const C = cfg(); if (C.autoRules === false) return false;
+    let a = App.annMap[t.id] || {}; if (!a.setup || (a.rules || []).length || a.rulesAuto) return false;
+    try { await ensureRules(t); } catch (e) {}
+    a = App.annMap[t.id] || {}; if (!a.setup || (a.rules || []).length || a.rulesAuto) return false;
+    const setup = settings().setups.find(s => s.id === a.setup); if (!setup) return false;
+    const ids = okRuleIds(a, setup); if (!ids || !ids.length) return false;
+    saveAnn(t, { rules: ids, rulesAuto: true }, true); return true;
   }
   // 改了 setup 後：用已快取的股價即時補做該 setup 的規則檢查（不會連網）
   async function ensureRules(t) {
@@ -3680,8 +3691,8 @@ const AutoReview = window.AutoReview = (() => {
         if (prev && prev.done && prev.setup === auto.setup) auto.done = prev.done;
         App.annMap[t.id] = { ...(App.annMap[t.id] || {}), auto };
         { // 已選 setup 但未勾任何規則 → 按自動檢查勾選（不會改動你已勾的規則）
-          const a2 = App.annMap[t.id], st2 = a2.setup && C.autoRules !== false && !(a2.rules || []).length ? settings().setups.find(s => s.id === a2.setup) : null;
-          const ids = st2 ? okRuleIds(a2, st2) : null; if (ids && ids.length) App.annMap[t.id] = { ...a2, rules: ids };
+          const a2 = App.annMap[t.id], st2 = a2.setup && C.autoRules !== false && !(a2.rules || []).length && !a2.rulesAuto ? settings().setups.find(s => s.id === a2.setup) : null;
+          const ids = st2 ? okRuleIds(a2, st2) : null; if (ids && ids.length) App.annMap[t.id] = { ...a2, rules: ids, rulesAuto: true };
         }
         (byDate[t.date] = byDate[t.date] || []).push(t.id);
       }
@@ -3779,7 +3790,7 @@ const AutoReview = window.AutoReview = (() => {
     };
     $("#au-clear").onclick = async () => { const db = await openP(); db.transaction("bars", "readwrite").objectStore("bars").clear(); UI.toast("已清除股價快取"); };
   }
-  return { ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
+  return { ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, autoTick, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
 })();
 
 /* ===== Autocorrect: fixes common misspellings as you type (Backspace right after a fix undoes it) ===== */
