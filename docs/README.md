@@ -4,7 +4,7 @@ A free, private trading journal that runs entirely in your web browser. You impo
 
 It is built for intraday futures traders (ES, NQ and their micros especially), but stocks and crypto perpetuals import too.
 
-- **Live site:** <https://d-rozier.github.io/>
+- **Live site:** <https://tradereviewsgithubio.vercel.app/>
 - **New here?** Read the [Quick start](QUICKSTART.md).
 - **Working on the code?** Read the [Developer guide](DEVELOPER.md).
 
@@ -20,7 +20,6 @@ What the page does load from elsewhere:
 
 | What | Why | What it sees |
 |---|---|---|
-| [GoatCounter](https://www.goatcounter.com/) (`drozier.goatcounter.com`) | Privacy-friendly visit counts | Page views, plus three kinds of events with no trade data in them: "trades imported" (that an import happened, not what), Reading List link clicks, and book review link clicks |
 | Google Fonts | The Inter typeface | A normal font request from your browser |
 
 Chart.js and html2canvas are bundled inside `index.html`, so they make no network requests.
@@ -60,12 +59,11 @@ Your local copy has its own storage, separate from the live site's (storage is p
 
 ## Deploying
 
-The site is published with **GitHub Pages** from the root of the `main` branch. Pushing to `main` publishes it.
+The site is deployed on **Vercel** from the root of the `main` branch. Pushing to `main` publishes it.
 
-- It must be served from the **root of a domain** (like `https://<user>.github.io/`). Hosting it under a sub-path such as `/<repo>/` breaks the root-relative manifest and icon links.
+- It must be served from the **root of a domain** (like `https://tradereviewsgithubio.vercel.app/`). Hosting it under a sub-path such as `/<repo>/` breaks the root-relative manifest and icon links.
 - `404.html` redirects old links under `/trade-journal/` to the root, where the journal now lives.
 - `manifest.webmanifest` and the icon files let people install the journal as an app (Add to Home Screen, or Install in Chrome/Edge).
-- To use your own GoatCounter account, or none, change the `<script data-goatcounter=…>` tag in the `<head>` of `index.html`.
 
 ## Files
 

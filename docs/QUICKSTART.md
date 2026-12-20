@@ -4,7 +4,7 @@ This guide takes you from an empty journal to a reviewed trading day. You need a
 
 ## 1. Open the journal and keep it safe
 
-Open <https://d-rozier.github.io/>. The journal saves everything **in this browser on this device**, and nothing goes to a server.
+Open <https://tradereviewsgithubio.vercel.app/>. The journal saves everything **in this browser on this device**, and nothing goes to a server.
 
 - **On a phone**, add it to your Home Screen first (the journal offers to show you how). Some in-app browsers, like Reddit's or Instagram's, can wipe saved data.
 - **On a computer**, Chrome and Edge show an **Install** button in the address bar.
