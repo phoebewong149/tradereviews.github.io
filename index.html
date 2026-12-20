@@ -1656,6 +1656,173 @@ function pageReports(c, banner) {
   draws.forEach(d => d());
 }
 
+/* ===== Setups imported from OneNote "Set Ups" notebook ===== */
+const ONENOTE_SETUPS = [
+ {
+  "id": "on-01",
+  "name": "Base Breakout — 持續型整理突破",
+  "desc": "（Continuation）長期上升趨勢中，多週整理（含雙底）後突破阻力線。",
+  "rules": [
+   "長期上升趨勢中的多週整理 / 雙底",
+   "屬於該股長線走勢的頭幾個 base（first few bases）",
+   "突破阻力線時成交量明顯放大（機構進場）",
+   "進場一：股價逼近突破點時提前進場，不等突破後回落",
+   "進場二：突破後停滯、回踩 21 EMA 等關鍵均線時進場",
+   "不追離突破點 5% 以上（Zanger）",
+   "跌回突破點下方即快速止損（5–7%）"
+  ]
+ },
+ {
+  "id": "on-02",
+  "name": "Launch Pad — 大市修正後的起飛平台",
+  "desc": "大市顯著修正後，整個板塊一起築底，均線在股價下方收斂，趨勢開始時均線發散。參考案例：NVDA 2023 年 1 月（+400%）。",
+  "rules": [
+   "大市剛經歷顯著修正 / 熊市",
+   "個股已築底，且同板塊一起轉強（板塊輪動開始）",
+   "均線（10/21/50）在股價下方收斂",
+   "等清晰的整理 pivot 或其他進場戰術才進場",
+   "趨勢開始後均線向上發散"
+  ]
+ },
+ {
+  "id": "on-03",
+  "name": "HTF / Power Play — 高位緊旗形",
+  "desc": "（O'Neil / Minervini，極少見）短期暴漲 100%+ 後的淺而緊整理，突破後常再漲 100%。IPO 股票的條件減半。參考案例：QCOM 1999、TASER 2003、CELH 2020、UPST 2021、SMCI 2022、SNDK 2026。",
+  "rules": [
+   "旗桿：8 週內上漲 100% 以上，伴隨巨量",
+   "旗面：回調 ≤ 25%，橫行 5 天至 3 週",
+   "整理期價格緊、成交量遞減，上漲日量大於下跌日",
+   "14 日 ATR < 股價 8%，且 ATR 下降中",
+   "放量突破前高或下降趨勢線才確認",
+   "篩選：市值 > 2.5 億、股價 > $5、20 日均量 > 25 萬股、50MA > 200MA"
+  ]
+ },
+ {
+  "id": "on-04",
+  "name": "Wedge Pop — 楔形突破",
+  "desc": "（Oliver Kell）反轉延伸後，突破 20 EMA、回踩、再重新站上 20 EMA，波動收縮後突破前高。",
+  "rules": [
+   "出現在 Reversal Extension 之後",
+   "突破 20 EMA → 回踩 → 再站上 20 EMA（不需巨量）",
+   "波動率收縮（contraction）",
+   "個股本身同時突破（否則容易失敗）",
+   "突破前高確認",
+   "檢查週線位置（第 1 / 第 2 次延伸）",
+   "大跳空必須有催化劑（如業績），不是跟大市跳空",
+   "距離 10 週線第 3 次延伸時考慮賣出"
+  ]
+ },
+ {
+  "id": "on-05",
+  "name": "EP — Episodic Pivot 事件驅動突破",
+  "desc": "（Qullamaggie）被冷落、長期橫行的股票，因業績 / 消息出現 10 倍均量的大升。分類：EP-Earnings、EP-Earnings Growth、EP-Biotech、EP-Others。",
+  "rules": [
+   "當日上漲 ≥ 10%，成交量巨大（理想為均量 10 倍）",
+   "有明確催化劑（業績、消息、板塊題材）",
+   "之前被冷落、橫行數月甚至數年，近期沒有大漲過",
+   "進場：突破首根 5 分鐘 K 線高點（量不夠時等首根 1 小時 K 線）",
+   "只買強勢（buy into strength）",
+   "止損：當日低點",
+   "守規則，不因收市稍弱就提早平倉（LAES 教訓）"
+  ]
+ },
+ {
+  "id": "on-06",
+  "name": "Momentum Burst — 動能突破",
+  "desc": "（Pradeep Bonde / Qullamaggie）領漲股在上升趨勢中縮量整理 1–3 週後突破，大部分升幅在 3–5 天內完成。",
+  "rules": [
+   "屬領漲股（1 / 3 / 6 個月升幅前 1–2%）",
+   "上升趨勢後縮量橫行 1–3 週",
+   "突破整理區進場",
+   "止損：當日低點，距離不得大於 ATR（否則不做）",
+   "3–5 天內先部分止賺，餘下止損移至成本",
+   "餘倉以收市跌破 10 / 20 日均線作移動止損"
+  ]
+ },
+ {
+  "id": "on-07",
+  "name": "U&R — 關鍵支撐「跌穿再收復」",
+  "desc": "（Undercut & Reclaim）整理數週的股票跌穿前支撐（前低 / 均線 / 缺口）後急速收復，恐慌拋售後風險回報最佳。Oops Reversal 是盤前版本。",
+  "rules": [
+   "股票已整理 / 築底數週",
+   "跌穿關鍵支撐（前低、均線、支撐缺口、整數關口）",
+   "跌穿時成交量見頂，隨後收復",
+   "最佳進場時間：開市後 30–90 分鐘",
+   "進場：收復關鍵位",
+   "止損：當日低點（約 1–2%）"
+  ]
+ },
+ {
+  "id": "on-08",
+  "name": "業績後 Gap Down 至支撐後回升",
+  "desc": "業績後跳空低開至關鍵支撐，隨即被買回。參考案例：CELH 2024、VICR 2026。",
+  "rules": [
+   "業績後跳空低開，落在關鍵支撐（均線 / 前 base）〔補〕",
+   "當日出現收復跡象（收復 VWAP / 開市區間高點）〔補〕",
+   "止損：當日低點〔補〕"
+  ]
+ },
+ {
+  "id": "on-09",
+  "name": "IPO Base — 新股底部突破",
+  "desc": "新股上市後形成第一個 base 再突破；HTF 條件減半適用。參考案例：EBAY 1998（熊市中上市）、CRWV。",
+  "rules": [
+   "上市後形成首個 base〔補〕",
+   "放量突破 base 高點〔補〕",
+   "HTF 條件減半（IPO）"
+  ]
+ },
+ {
+  "id": "on-10",
+  "name": "Parabolic Short — 拋物線式做空",
+  "desc": "（Qullamaggie）小型股數天內暴漲數倍後見弱勢時做空；不受大市環境影響。",
+  "rules": [
+   "小型股（少做大型股），數天內升數百 %",
+   "永不在第 1 天做空",
+   "多數無消息推動（如 2020 疫苗股、2024 年 12 月量子股）",
+   "出現弱勢跡象、升勢無法持續",
+   "進場：跌破開市區間低點；若仍上升，跌破 5 分鐘 K 線低點",
+   "止損：當日高點",
+   "即日：跌穿 VWAP 後反彈測試高點、再跌穿 VWAP；若 reclaim AVWAP 就不是頂"
+  ]
+ },
+ {
+  "id": "on-11",
+  "name": "Parabolic Long — 超跌反彈",
+  "desc": "（Mean Reversion）拋物線式下跌數天、向下過度延伸後做多反彈。",
+  "rules": [
+   "經歷急跌，向下明顯過度延伸",
+   "進場：首根綠色 5 分鐘 K 線",
+   "止損：當日低點"
+  ]
+ },
+ {
+  "id": "on-12",
+  "name": "Late Stage Failed Base — 後期失敗 Base",
+  "desc": "（Gil Morales）後期 base 突破失敗並跌穿 20 EMA；多數由雙頂開始。",
+  "rules": [
+   "後期 base 突破失敗",
+   "放量跌穿 20 EMA",
+   "第二進場：縮量楔形反彈至下降中的 20 EMA 後回落（H pattern / bounce and roll）",
+   "可做空區：跌回前 base 突破點及 10 週（50 日）均線下方",
+   "反彈至下降中的 10 / 20 / 50 MA 失敗 = 做空",
+   "跌至前一個 base 附近回補"
+  ]
+ },
+ {
+  "id": "on-13",
+  "name": "Climax Top — 高潮頂",
+  "desc": "（賣出 / 做空訊號）長期上升後出現垂直加速，真正的高潮頂會徹底結束升勢。參考：SMCI 2024 年 2 月；Eric Krull Climax Top Checklist。",
+  "rules": [
+   "上升已持續一段時間後出現垂直加速",
+   "連續大陽線伴隨大成交量",
+   "連續跳空高開且成交量遞增（後期出現是重大警號）",
+   "單純過度延伸 ≠ 高潮頂，訊號未出現前不要賣",
+   "訊號確認後賣出 / 考慮做空"
+  ]
+ }
+];
+function missingOneNoteSetups() { const have = new Set(settings().setups.map(s => s.id)); return ONENOTE_SETUPS.filter(s => !have.has(s.id)); }
 /* ---------- Playbook ---------- */
 function rulesOf(setup) {
   return (setup.rules || []).map(r => typeof r === "string" ? { id: "r" + Core.hash(setup.id + "|" + r), text: r } : r);
@@ -1674,7 +1841,7 @@ function untagSetup(id) {
 function pagePlaybook(c, banner) {
   const st = settings(), all = App.trades;
   const setups = st.setups;
-  c.innerHTML = banner + `<div class="row"><span class="t2">Your setups and their rules. Edit anything in place — changes save automatically. Stats are all time.</span><span class="spacer"></span><button class="btn primary" id="pb-add">+ New setup</button></div>
+  c.innerHTML = banner + `<div class="row"><span class="t2">Your setups and their rules. Edit anything in place — changes save automatically. Stats are all time.</span><span class="spacer"></span>${missingOneNoteSetups().length ? `<button class="btn" id="pb-onenote">Import OneNote setups (${missingOneNoteSetups().length})</button>` : ""}<button class="btn primary" id="pb-add">+ New setup</button></div>
     ${setups.length ? "" : `<div class="card empty"><h2>No setups yet</h2><p>Create a setup for each pattern you trade, then write the rules a trade must meet to qualify.</p>
       <div class="row" style="justify-content:center"><button class="btn primary" id="pb-add2">+ Create your first setup</button><button class="btn" id="pb-starter">Add example setups</button></div></div>`}
     <div class="grid g-2">${setups.map(x => {
@@ -1695,6 +1862,7 @@ function pagePlaybook(c, banner) {
     }).join("")}</div>`;
   const add = () => editSetup(null);
   $("#pb-add", c).onclick = add;
+  if ($("#pb-onenote", c)) $("#pb-onenote", c).onclick = () => { const add = missingOneNoteSetups().map(s => ({ ...s, rules: rulesOf(s) })); saveSetups([...settings().setups, ...add]); UI.toast(add.length + " OneNote setups added"); };
   if ($("#pb-add2", c)) $("#pb-add2", c).onclick = add;
   if ($("#pb-starter", c)) $("#pb-starter", c).onclick = () => saveSetups(DEFAULT_SETTINGS.setups.map(s => ({ ...s, id: s.id + "-" + uid(), rules: rulesOf(s) })));
   $$("[data-pb-edit]", c).forEach(b => b.onclick = () => editSetup(b.dataset.pbEdit));
