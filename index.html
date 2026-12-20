@@ -1840,13 +1840,17 @@ function importSetupTags(text) {
   const byId = {}, bySym = {};
   App.trades.forEach(t => { byId[t.id] = t; bySym[t.symbol + "|" + String(t.entryTime).replace("T", " ").slice(0, 16)] = t; });
   const days = {}; let n = 0, kept = 0, nf = 0, bad = 0;
+  const findT = r => (iId >= 0 && byId[String(r[iId]).trim()]) || (iSym >= 0 && iTime >= 0 && bySym[String(r[iSym]).trim().toUpperCase() + "|" + String(r[iTime]).trim().replace("T", " ").slice(0, 16)]);
+  const conflicts = rows.slice(1).filter(r => { const sv = String(r[iSet] || "").trim(), sid = byKey[sv] || byKey[sv.toLowerCase()], t = sid && findT(r), cur = t && App.annMap[t.id]; return cur && cur.setup && cur.setup !== sid; }).length;
+  const overwrite = conflicts > 0 && confirm(`${conflicts} trade${conflicts === 1 ? " is" : "s are"} already tagged with a different setup. Replace ${conflicts === 1 ? "it" : "them"} with the setup in this file?\n\nOK = replace · Cancel = keep existing tags`);
   for (const r of rows.slice(1)) {
     const sv = String(r[iSet] || "").trim(); if (!sv) continue;
     const sid = byKey[sv] || byKey[sv.toLowerCase()]; if (!sid) { bad++; continue; }
-    const t = (iId >= 0 && byId[String(r[iId]).trim()]) || (iSym >= 0 && iTime >= 0 && bySym[String(r[iSym]).trim().toUpperCase() + "|" + String(r[iTime]).trim().replace("T", " ").slice(0, 16)]);
+    const t = findT(r);
     if (!t) { nf++; continue; }
     const cur = App.annMap[t.id] || {};
-    if (cur.setup) { kept++; continue; }
+    if (cur.setup === sid) continue;
+    if (cur.setup && !overwrite) { kept++; continue; }
     App.annMap[t.id] = { ...cur, setup: sid, rules: [] };
     const doc = days[t.date] || (days[t.date] = JSON.parse(JSON.stringify(dayDoc(t.date))));
     doc.ann = doc.ann || {}; doc.ann[t.id] = App.annMap[t.id]; n++;
