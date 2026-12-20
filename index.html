@@ -939,8 +939,8 @@ const Store = (() => {
 /* ===== Cloud sync (Supabase): login + multi-device sync ===== */
 // Fill in from Supabase → Project Settings → API. These two values are public by design;
 // your data is protected by Row Level Security (see docs/SUPABASE.md).
-const SUPABASE_URL = "";
-const SUPABASE_ANON_KEY = "";
+const SUPABASE_URL = "https://aifuukdapqlhppojvhes.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpZnV1a2RhcHFsaHBwb2p2aGVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NDEyODksImV4cCI6MjExMzMxNzI4OX0.CjizJNhPySTdyXqJuyd1BFmy_ot5-EeWyY0yD1IULb0";
 const Cloud = window.Cloud = (() => {
   const on = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
   let sb = null, user = null, timer = null, busy = false, status = "off";
