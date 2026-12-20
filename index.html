@@ -1565,11 +1565,12 @@ function pageTrades(c, banner) {
     <div class="card kpi"><div><div class="lbl">Profit factor</div><div class="val">${fmtNum(s.pf)}</div></div></div>
     <div class="card kpi"><div><div class="lbl">Avg R</div><div class="val">${fmtR(s.avgR)}</div></div></div></div>
   <div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
-    <button class="btn" id="csv-btn">Export CSV</button></div>
+    <span class="row" style="gap:6px"><label class="btn" title="CSV with columns id (or symbol + entry_time) and setup (id or name)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn" id="csv-btn">Export CSV</button></span></div>
     <div class="card-b tbl-wrap">${tradeTable(trades, ["date", "time", "symbol", "side", "qty", "entry", "exit", "points", "r", "net", "dur", "setup", "mistakes", "grade", "plan"], true)}</div></div>`;
   $$("#lf button", c).forEach(b => b.onclick = () => { App.logFilter = b.dataset.v; render(); });
   $$("[data-sort]", c).forEach(th => th.onclick = () => { const k = th.dataset.sort; App.sort = { key: k, dir: App.sort.key === k ? -App.sort.dir : -1 }; render(); });
   $("#csv-btn", c).onclick = () => exportTradesCSV(trades);
+  $("#tag-file", c).onchange = e => { const f = e.target.files[0]; if (f) f.text().then(importSetupTags).catch(err => UI.toast("Couldn't import tags: " + err.message)); e.target.value = ""; };
   bindTradeRows(c, trades.map(t => t.id));
 }
 
@@ -1823,6 +1824,37 @@ const ONENOTE_SETUPS = [
  }
 ];
 function missingOneNoteSetups() { const have = new Set(settings().setups.map(s => s.id)); return ONENOTE_SETUPS.filter(s => !have.has(s.id)); }
+
+/* ---------- Bulk setup tagging from CSV ---------- */
+function importSetupTags(text) {
+  const rows = Core.parseCSV(text.replace(/^\uFEFF/, "")).filter(r => r.some(c => String(c).trim()));
+  if (rows.length < 2) throw new Error("File is empty");
+  const h = rows[0].map(x => String(x).trim().toLowerCase());
+  const ci = k => h.indexOf(k), iId = ci("id"), iSym = ci("symbol"), iTime = ci("entry_time"), iSet = ci("setup");
+  if (iSet < 0 || (iId < 0 && (iSym < 0 || iTime < 0))) throw new Error("Needs an id (or symbol + entry_time) column and a setup column");
+  const need = new Set(rows.slice(1).map(r => String(r[iSet] || "").trim()).filter(Boolean));
+  const miss = ONENOTE_SETUPS.filter(o => need.has(o.id) && !settings().setups.some(s => s.id === o.id));
+  if (miss.length) saveSetups([...settings().setups, ...miss.map(o => ({ ...o, rules: rulesOf(o) }))]);
+  const setups = settings().setups, byKey = {};
+  setups.forEach(s => { byKey[s.id] = s.id; byKey[s.name.trim().toLowerCase()] = s.id; });
+  const byId = {}, bySym = {};
+  App.trades.forEach(t => { byId[t.id] = t; bySym[t.symbol + "|" + String(t.entryTime).replace("T", " ").slice(0, 16)] = t; });
+  const days = {}; let n = 0, kept = 0, nf = 0, bad = 0;
+  for (const r of rows.slice(1)) {
+    const sv = String(r[iSet] || "").trim(); if (!sv) continue;
+    const sid = byKey[sv] || byKey[sv.toLowerCase()]; if (!sid) { bad++; continue; }
+    const t = (iId >= 0 && byId[String(r[iId]).trim()]) || (iSym >= 0 && iTime >= 0 && bySym[String(r[iSym]).trim().toUpperCase() + "|" + String(r[iTime]).trim().replace("T", " ").slice(0, 16)]);
+    if (!t) { nf++; continue; }
+    const cur = App.annMap[t.id] || {};
+    if (cur.setup) { kept++; continue; }
+    App.annMap[t.id] = { ...cur, setup: sid, rules: [] };
+    const doc = days[t.date] || (days[t.date] = JSON.parse(JSON.stringify(dayDoc(t.date))));
+    doc.ann = doc.ann || {}; doc.ann[t.id] = App.annMap[t.id]; n++;
+  }
+  for (const [d, doc] of Object.entries(days)) { Store.state.days[d] = doc; Store.saveDay(d, doc); }
+  recomputeSoft();
+  UI.toast(`Tagged ${n} trade${n === 1 ? "" : "s"}` + (kept ? ` · ${kept} already tagged, left unchanged` : "") + (nf ? ` · ${nf} not found` : "") + (bad ? ` · ${bad} unknown setup` : ""));
+}
 /* ---------- Playbook ---------- */
 function rulesOf(setup) {
   return (setup.rules || []).map(r => typeof r === "string" ? { id: "r" + Core.hash(setup.id + "|" + r), text: r } : r);
