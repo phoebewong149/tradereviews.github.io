@@ -835,13 +835,14 @@ const Store = (() => {
   });
   const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   let warned = false;
-  function put(key, val) {
+  function put(key, val, fromCloud) {
+    if (!fromCloud && window.Cloud) Cloud.queue(key, val);
     if (mode !== "idb") return;
     tx("readwrite", s => { s.put(val, key); }).catch(e => {
       if (!warned) { warned = true; UI.toast(e && e.name === "QuotaExceededError" ? "Browser storage is full — export a backup and delete old screenshots." : "Couldn't save to browser storage."); setTimeout(() => warned = false, 8000); }
     });
   }
-  function del(key) { if (mode === "idb") tx("readwrite", s => { s.delete(key); }).catch(() => {}); }
+  function del(key, fromCloud) { if (!fromCloud && window.Cloud) Cloud.queue(key, null); if (mode === "idb") tx("readwrite", s => { s.delete(key); }).catch(() => {}); }
 
   async function init(cb) {
     onChange = cb;
@@ -881,6 +882,7 @@ const Store = (() => {
     const blob = file.slice(0, file.size, file.type || "image/png");
     const doc = { folder, caption: "", date, created: Date.now(), blob, ...(extra || {}) };
     state.gallery[id] = doc;
+    if (window.Cloud) Cloud.queue("gal:" + id, doc);
     if (mode === "idb") {
       try { await tx("readwrite", s => { s.put(doc, "gal:" + id); }); }
       catch (e) { delete state.gallery[id]; throw new Error(e && e.name === "QuotaExceededError" ? "Browser storage is full." : "Couldn't save the image."); }
@@ -916,7 +918,142 @@ const Store = (() => {
     if (img && img.startsWith("data:")) doc.blob = dataURLToBlob(img); else if (img) doc.img = img;
     state.gallery[id] = doc; put("gal:" + id, doc); return true;
   }
-  return { init, state, saveDay, deleteDay, saveSettings, saveNote, deleteNote, getShot, saveShot, addGallery, updateGallery, deleteGallery, gallerySrc, exportAll, importGallery, get mode() { return mode; } };
+  /* ----- hooks for cloud sync ----- */
+  function applyRemote(k, v) {
+    const map = k === "settings" ? null : k.startsWith("day:") ? ["days", 4] : k.startsWith("note:") ? ["notes", 5] : k.startsWith("gal:") ? ["gallery", 4] : k.startsWith("shot:") ? ["shots", 5] : undefined;
+    if (map === undefined) return;
+    if (k.startsWith("gal:") && v && v.img && v.img.startsWith("data:")) { const { img, ...rest } = v; v = { ...rest, blob: dataURLToBlob(img) }; const id = k.slice(4); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } }
+    if (map === null) state.settings = v; else if (v === null) delete state[map[0]][k.slice(map[1])]; else state[map[0]][k.slice(map[1])] = v;
+    if (v === null) del(k, true); else put(k, v, true);
+  }
+  function localEntries() {
+    const out = [];
+    if (state.settings) out.push(["settings", state.settings]);
+    for (const [a, pre] of [["days", "day:"], ["notes", "note:"], ["gallery", "gal:"], ["shots", "shot:"]]) for (const [id, v] of Object.entries(state[a])) out.push([pre + id, v]);
+    return out;
+  }
+  const notify = k => onChange(k);
+  return { applyRemote, localEntries, notify, blobToDataURL, init, state, saveDay, deleteDay, saveSettings, saveNote, deleteNote, getShot, saveShot, addGallery, updateGallery, deleteGallery, gallerySrc, exportAll, importGallery, get mode() { return mode; } };
+})();
+
+/* ===== Cloud sync (Supabase): login + multi-device sync ===== */
+// Fill in from Supabase → Project Settings → API. These two values are public by design;
+// your data is protected by Row Level Security (see docs/SUPABASE.md).
+const SUPABASE_URL = "";
+const SUPABASE_ANON_KEY = "";
+const Cloud = window.Cloud = (() => {
+  const on = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+  let sb = null, user = null, timer = null, busy = false, status = "off";
+  const pending = new Map();
+  const dirtyKey = () => "tj.cloud.dirty." + (user ? user.id : "");
+  const syncKey = () => "tj.cloud.last." + (user ? user.id : "");
+  const loadDirty = () => { try { return new Set(JSON.parse(localStorage.getItem(dirtyKey()) || "[]")); } catch { return new Set(); } };
+  const saveDirty = d => { try { localStorage.setItem(dirtyKey(), JSON.stringify([...d])); } catch {} };
+  function setStatus(s) { status = s; const el = document.getElementById("cloud-status"); if (el) el.textContent = { off: "", ok: "☁ Synced", sync: "☁ Syncing…", err: "☁ Offline – will retry" }[s] || ""; }
+  function queue(key, val) {
+    if (!on) return;
+    pending.set(key, val);
+    if (user) { const d = loadDirty(); d.add(key); saveDirty(d); }
+    clearTimeout(timer); timer = setTimeout(flush, 1500);
+  }
+  async function serialize(key, val) {
+    if (val && key.startsWith("gal:") && val.blob) { const { blob, ...rest } = val; return { ...rest, img: await Store.blobToDataURL(blob) }; }
+    return val;
+  }
+  async function flush() {
+    if (!user || busy) { if (user) { clearTimeout(timer); timer = setTimeout(flush, 2000); } return; }
+    const dirty = loadDirty(); if (!dirty.size && !pending.size) return;
+    busy = true; setStatus("sync");
+    const local = new Map(Store.localEntries());
+    const keys = [...new Set([...dirty, ...pending.keys()])]; pending.clear();
+    try {
+      for (let i = 0; i < keys.length; i += 20) {
+        const rows = [];
+        for (const k of keys.slice(i, i + 20)) { const v = local.has(k) ? await serialize(k, local.get(k)) : null; rows.push({ user_id: user.id, key: k, value: v, deleted: v === null }); }
+        const { error } = await sb.from("journal_kv").upsert(rows, { onConflict: "user_id,key" });
+        if (error) throw error;
+        const d = loadDirty(); rows.forEach(r => d.delete(r.key)); saveDirty(d);
+      }
+      setStatus("ok");
+    } catch (e) { console.warn("sync push", e); keys.forEach(k => pending.set(k, 1)); setStatus("err"); clearTimeout(timer); timer = setTimeout(flush, 15000); }
+    busy = false;
+  }
+  async function pull() {
+    if (!user) return;
+    const since = localStorage.getItem(syncKey());
+    let q = sb.from("journal_kv").select("key,value,deleted,updated_at").order("updated_at").limit(500);
+    if (since) q = q.gt("updated_at", since);
+    try {
+      let changed = false, last = since;
+      for (;;) {
+        const { data, error } = await (last ? q.gt("updated_at", last) : q);
+        if (error) throw error;
+        const dirty = loadDirty();
+        for (const r of data) { if (!dirty.has(r.key) && !pending.has(r.key)) { Store.applyRemote(r.key, r.deleted ? null : r.value); changed = true; } last = r.updated_at; }
+        if (data.length < 500) break;
+        q = sb.from("journal_kv").select("key,value,deleted,updated_at").order("updated_at").limit(500);
+      }
+      if (last) localStorage.setItem(syncKey(), last);
+      if (changed) Store.notify("all");
+      if (status !== "sync") setStatus("ok");
+      return true;
+    } catch (e) { console.warn("sync pull", e); setStatus("err"); return false; }
+  }
+  async function firstSync() {
+    // Merge: anything local that the cloud doesn't have yet gets uploaded.
+    const { data, error } = await sb.from("journal_kv").select("key");
+    if (error) throw error;
+    const remote = new Set(data.map(r => r.key)), d = loadDirty();
+    for (const [k] of Store.localEntries()) if (!remote.has(k)) d.add(k);
+    saveDirty(d);
+    await pull(); await flush();
+  }
+  function gate(msg) {
+    let o = document.getElementById("login-gate");
+    if (!o) {
+      o = document.createElement("div"); o.id = "login-gate";
+      o.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(10,12,16,.96);display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif";
+      o.innerHTML = `<form style="background:#1a1d24;color:#eee;padding:28px;border-radius:12px;width:320px;display:flex;flex-direction:column;gap:10px">
+        <h2 style="margin:0 0 6px">Trade Journal 登入</h2>
+        <input id="lg-email" type="email" placeholder="Email" required autocomplete="email" style="padding:10px;border-radius:6px;border:1px solid #444;background:#0f1115;color:#eee">
+        <input id="lg-pw" type="password" placeholder="密碼 (至少 6 字)" required minlength="6" autocomplete="current-password" style="padding:10px;border-radius:6px;border:1px solid #444;background:#0f1115;color:#eee">
+        <button id="lg-in" type="submit" style="padding:10px;border:0;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer">登入</button>
+        <button id="lg-up" type="button" style="padding:10px;border:1px solid #555;border-radius:6px;background:none;color:#ccc;cursor:pointer">首次使用：建立帳戶</button>
+        <div id="lg-msg" style="font-size:13px;color:#f87171;min-height:18px"></div></form>`;
+      document.body.appendChild(o);
+      const em = () => o.querySelector("#lg-email").value.trim(), pw = () => o.querySelector("#lg-pw").value;
+      const m = t => o.querySelector("#lg-msg").textContent = t;
+      o.querySelector("form").onsubmit = async e => { e.preventDefault(); m("登入中…"); const { error } = await sb.auth.signInWithPassword({ email: em(), password: pw() }); if (error) m(error.message); };
+      o.querySelector("#lg-up").onclick = async () => { if (!em() || pw().length < 6) return m("請輸入 Email 和至少 6 字密碼"); m("建立中…"); const { data, error } = await sb.auth.signUp({ email: em(), password: pw() }); if (error) return m(error.message); if (!data.session) m("已寄出確認電郵，確認後再登入。"); };
+    }
+    o.querySelector("#lg-msg").textContent = msg || "";
+    o.style.display = "flex";
+  }
+  async function onSession(session) {
+    const u = session && session.user;
+    if (!u) { user = null; setStatus("off"); gate(); return; }
+    if (user && user.id === u.id) return;
+    user = u; const g = document.getElementById("login-gate"); if (g) g.style.display = "none";
+    setStatus("sync");
+    try { if (localStorage.getItem(syncKey())) { await pull(); await flush(); } else await firstSync(); } catch (e) { console.warn(e); setStatus("err"); }
+  }
+  async function start() {
+    if (!on) return;
+    gate("連線中…");
+    try {
+      const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+      sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    } catch (e) { gate("無法連線雲端，請檢查網絡後重新整理。"); return; }
+    const { data } = await sb.auth.getSession();
+    await onSession(data.session);
+    sb.auth.onAuthStateChange((_e, s) => setTimeout(() => onSession(s), 0));
+    setInterval(() => { if (user && document.visibilityState === "visible") pull(); }, 20000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && user) pull(); });
+    window.addEventListener("online", () => { if (user) { pull(); flush(); } });
+    window.addEventListener("beforeunload", () => { if (pending.size) flush(); });
+  }
+  async function signOut() { await flush(); if (sb) await sb.auth.signOut(); location.reload(); }
+  return { queue, start, signOut, pull, flush, get enabled() { return on; }, get user() { return user; } };
 })();
 
 /* ===== App ===== */
@@ -1732,7 +1869,7 @@ function pageConfig(c) {
     <div class="card"><div class="card-h"><h3>Emotion tags</h3></div><div class="card-b"><label class="f">One per line<textarea id="cfg-emotions" style="min-height:110px">${esc(st.emotions.join("\n"))}</textarea></label></div></div>
     </div>
     <div class="card"><div class="card-h"><h3>Your data</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
-      <div class="t2 small">${Store.mode === "cloud" ? "Your journal is saved privately to your Claude account, so it's there on any device where you open this page." : Store.mode === "idb" ? "Your journal is saved privately in this browser — nothing is uploaded anywhere. Export a backup regularly (it includes your screenshots), and use it to move your journal to another computer." : "Storage isn't available here — data will be lost when you close the page. Export a backup."}
+      <div class="t2 small">${Cloud.user ? "Your journal syncs to your cloud account (" + esc(Cloud.user.email) + "), so it's there on any computer where you log in." : Store.mode === "idb" ? "Your journal is saved privately in this browser — nothing is uploaded anywhere. Export a backup regularly (it includes your screenshots), and use it to move your journal to another computer." : "Storage isn't available here — data will be lost when you close the page. Export a backup."}
       ${App.fills.length} executions · ${App.trades.length} trades · ${Object.keys(Store.state.days).length} days</div>
       <div class="row"><button class="btn" id="cfg-backup">Export backup (JSON)</button><label class="btn">Restore backup<input type="file" id="cfg-restore" accept=".json,application/json" hidden></label><button class="btn" id="cfg-csv">Export trades (CSV)</button></div>
       <div class="row"><input class="inp" id="cfg-del-confirm" placeholder="Type DELETE to wipe all data"><button class="btn danger" id="cfg-del">Delete all data</button></div>
@@ -2217,7 +2354,12 @@ function boot() {
     const ae = document.activeElement;
     if ((kind === "days" || kind === "settings") && ae && (ae.tagName === "TEXTAREA" || (ae.classList && ae.classList.contains("rule-inp")))) { App.fillsDirty = true; return; }
     recompute();
-  });
+  }).then(() => Cloud.start());
+  if (Cloud.enabled) {
+    const bar = document.createElement("div"); bar.style.cssText = "position:fixed;right:12px;bottom:10px;z-index:9999;font:12px system-ui;color:#9aa;display:flex;gap:10px;align-items:center";
+    bar.innerHTML = '<span id="cloud-status"></span><button id="cloud-out" style="font:12px system-ui;background:none;border:1px solid #555;color:#aaa;border-radius:5px;padding:2px 8px;cursor:pointer">登出</button>';
+    document.body.appendChild(bar); $("#cloud-out").onclick = () => Cloud.signOut();
+  }
 }
 document.addEventListener("DOMContentLoaded", boot);
 
