@@ -3326,6 +3326,7 @@ const AutoReview = window.AutoReview = (() => {
       if (cached.bars && (cached.bars.d[cached.bars.d.length - 1] >= needUntil || age < 12 * 36e5)) return cached.bars;
     }
     const r = await fetchBars(k, onWait);
+    if (!r.bars && cached && cached.bars) return cached.bars;              // 更新失敗：保留舊股價，不覆蓋
     await pPut(k, { at: Date.now(), bars: r.bars, err: r.err });
     return r.bars;
   }
@@ -3666,40 +3667,50 @@ const AutoReview = window.AutoReview = (() => {
       if (!todo.length) { UI.toast("沒有需要分析的新交易"); return; }
       const syms = [...new Set(todo.filter(t => !skip.has(t.symbol) && priceable(t.symbol)).map(t => t.symbol))];
       const need = {}; todo.forEach(t => { const e = (t.exitTime || t.entryTime).slice(0, 10); if (!need[t.symbol] || need[t.symbol] < e) need[t.symbol] = e; });
-      const bars = {}; let done = 0, failed = [];
+      const bars = {}; let done = 0, failed = [], saved = 0;
+      try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 請瀏覽器不要自動清走股價快取
       const wait = () => status(`自動覆盤：免費額度已用完，等 1 分鐘後繼續…（${done}/${syms.length}）`);
       let mkt = null;
       try { mkt = await barsFor("QQQ", isoToday()); } catch (e) { if (String(e.message).startsWith("badkey")) throw e; }
+      const allSids = ONENOTE_SETUPS.map(o => o.id);
+      // 分析一批交易並即時儲存到你的帳戶（中途關掉頁面，已完成的部分也不會丟失）
+      const analyse = list => {
+        const byDate = {};
+        for (const t of list) {
+          let auto;
+          if (skip.has(t.symbol)) auto = { v: VERSION, at: Date.now(), skip: "長線投資，不覆盤", setup: null, conf: "", why: [], mistakes: [] };
+          else {
+            const b = bars[t.symbol] || null;
+            const cls = b ? classify(t, b, mkt) : { setup: null, conf: "低", why: [priceable(t.symbol) ? "沒有股價數據" : "非美股代碼，沒有股價數據"], nodata: true };
+            auto = { v: VERSION, at: Date.now(), setup: cls.setup, conf: cls.conf, why: cls.why, nodata: !!cls.nodata, mistakes: mistakes(t, b, cls, all, C), open: !!t.open };
+            // 每個 setup 的規則檢查都預先算好，存進帳戶 → 之後改 setup 也不用再下載股價
+            if (b) { const rc = {}; [...allSids, (App.annMap[t.id] || {}).setup].forEach(sid => { if (sid && !rc[sid]) { const r = ruleChecks(sid, t, b, mkt); if (r) rc[sid] = r; } }); if (Object.keys(rc).length) auto.rc = rc; }
+          }
+          const prev = (App.annMap[t.id] || {}).auto;
+          if (prev && prev.done && prev.setup === auto.setup) auto.done = prev.done;
+          App.annMap[t.id] = { ...(App.annMap[t.id] || {}), auto };
+          { // 已選 setup 但未勾任何規則 → 按自動檢查勾選（不會改動你已勾的規則）
+            const a2 = App.annMap[t.id], st2 = a2.setup && C.autoRules !== false && !(a2.rules || []).length && !a2.rulesAuto ? settings().setups.find(s => s.id === a2.setup) : null;
+            const ids = st2 ? okRuleIds(a2, st2) : null; if (ids && ids.length) App.annMap[t.id] = { ...a2, rules: ids, rulesAuto: true };
+          }
+          (byDate[t.date] = byDate[t.date] || []).push(t.id);
+        }
+        for (const [d, ids] of Object.entries(byDate)) {
+          const doc = JSON.parse(JSON.stringify(dayDoc(d))); doc.ann = doc.ann || {};
+          ids.forEach(id => { doc.ann[id] = App.annMap[id]; });
+          Store.saveDay(d, doc);
+        }
+        saved += list.length;
+      };
+      const symSet = new Set(syms);
+      analyse(todo.filter(t => !symSet.has(t.symbol)));          // 長線 / 非美股：不用股價，先存
       for (const s of syms) {
-        status(`自動覆盤：下載股價 ${done + 1}/${syms.length}（${esc(s)}）<br><span style="opacity:.7">免費額度每分鐘 8 隻，請保持此頁開啟</span>`);
+        status(`自動覆盤：下載股價 ${done + 1}/${syms.length}（${esc(s)}）<br><span style="opacity:.7">免費額度每分鐘 8 隻，請保持此頁開啟。已下載的股價會保存在此瀏覽器，下次不用重新下載；已分析 ${saved}/${todo.length} 筆已存入帳戶。</span>`);
         try { bars[s] = await barsFor(s, need[s], wait); } catch (e) { if (String(e.message).startsWith("badkey")) throw e; failed.push(s); }
         if (!bars[s]) failed.push(s);
         done++;
-      }
-      status("自動覆盤：分析中…");
-      const byDate = {};
-      for (const t of todo) {
-        let auto;
-        if (skip.has(t.symbol)) auto = { v: VERSION, at: Date.now(), skip: "長線投資，不覆盤", setup: null, conf: "", why: [], mistakes: [] };
-        else {
-          const b = bars[t.symbol] || null;
-          const cls = b ? classify(t, b, mkt) : { setup: null, conf: "低", why: [priceable(t.symbol) ? "沒有股價數據" : "非美股代碼，沒有股價數據"], nodata: true };
-          auto = { v: VERSION, at: Date.now(), setup: cls.setup, conf: cls.conf, why: cls.why, nodata: !!cls.nodata, mistakes: mistakes(t, b, cls, all, C), open: !!t.open };
-          if (b) { const rc = {}; [cls.setup, (App.annMap[t.id] || {}).setup].forEach(sid => { if (sid && !rc[sid]) { const r = ruleChecks(sid, t, b, mkt); if (r) rc[sid] = r; } }); if (Object.keys(rc).length) auto.rc = rc; }
-        }
-        const prev = (App.annMap[t.id] || {}).auto;
-        if (prev && prev.done && prev.setup === auto.setup) auto.done = prev.done;
-        App.annMap[t.id] = { ...(App.annMap[t.id] || {}), auto };
-        { // 已選 setup 但未勾任何規則 → 按自動檢查勾選（不會改動你已勾的規則）
-          const a2 = App.annMap[t.id], st2 = a2.setup && C.autoRules !== false && !(a2.rules || []).length && !a2.rulesAuto ? settings().setups.find(s => s.id === a2.setup) : null;
-          const ids = st2 ? okRuleIds(a2, st2) : null; if (ids && ids.length) App.annMap[t.id] = { ...a2, rules: ids, rulesAuto: true };
-        }
-        (byDate[t.date] = byDate[t.date] || []).push(t.id);
-      }
-      for (const [d, ids] of Object.entries(byDate)) {
-        const doc = JSON.parse(JSON.stringify(dayDoc(d))); doc.ann = doc.ann || {};
-        ids.forEach(id => { doc.ann[id] = App.annMap[id]; });
-        Store.saveDay(d, doc);
+        analyse(todo.filter(t => t.symbol === s));
+        delete bars[s];
       }
       recompute();
       const fl = [...new Set(failed)];
