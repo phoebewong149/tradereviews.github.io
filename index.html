@@ -348,6 +348,16 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .auto-rh{display:block;font-weight:400;font-size:12px;line-height:1.45;color:var(--text-3,var(--muted));margin-top:1px}
 .auto-why{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.55;color:var(--text-2)}
 .pill-ok{font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(34,160,90,.14);color:#1f8a4c;font-weight:600}
+.rv-top{display:flex;align-items:center;gap:10px;padding:8px 20px;background:var(--accent-soft);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.rv-top .btn.small{padding:4px 6px}.rv-sum{flex-basis:100%;display:flex;gap:4px 14px;flex-wrap:wrap;font-size:13px;color:var(--text-2)}
+.rv-top + .drawer-b>:first-child,.rv-top + .drawer-b>.kv{display:none}.rv-top + .drawer-b>.px-chart{order:-2}.rv-top + .drawer-b>.auto-box{order:-1}
+.rv-prog{flex:1;min-width:24px;height:5px;border-radius:9px;background:var(--border);overflow:hidden}.rv-prog i{display:block;height:100%;background:var(--accent)}
+.rv-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--border);background:var(--card)}
+body:has(.drawer.on .rv-foot) #cloud-bar{display:none!important}
+.px-chart{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:#fff;color:#14142b;color-scheme:light;--card:#fff;--card-2:#f8f9fc;--border:#e4e6ef;--text:#14142b;--text-2:#55566b;--muted:#6f7086}
+.px-chart svg{display:block;max-width:100%;touch-action:pan-y}.px-chart svg text{font:11px Inter,system-ui,sans-serif;fill:#55566b}
+.px-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55566b;margin:6px 0 2px}.px-leg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.px-tip{font-size:12px;color:#55566b;min-height:18px;margin-top:4px}
 .btn.small{padding:4px 10px;font-size:12.5px}
 </style>
 <script data-goatcounter="https://drozier.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
@@ -1572,13 +1582,14 @@ function pageTrades(c, banner) {
     <div class="card kpi"><div><div class="lbl">Profit factor</div><div class="val">${fmtNum(s.pf)}</div></div></div>
     <div class="card kpi"><div><div class="lbl">Avg R</div><div class="val">${fmtR(s.avgR)}</div></div></div></div>
   <div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"], ["review", `待複核 (${nReview})`]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
-    <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn ghost" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn" id="csv-btn">Export CSV</button></span></div>
+    <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn" id="au-rv" title="一筆接一筆處理自動建議">快速複核 (${nReview})</button><button class="btn ghost" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn" id="csv-btn">Export CSV</button></span></div>
     <div class="card-b tbl-wrap">${tradeTable(trades, ["date", "time", "symbol", "side", "qty", "entry", "exit", "points", "r", "net", "dur", "setup", "mistakes", "grade", "plan"], true)}</div></div>`;
   $$("#lf button", c).forEach(b => b.onclick = () => { App.logFilter = b.dataset.v; render(); });
   $$("[data-sort]", c).forEach(th => th.onclick = () => { const k = th.dataset.sort; App.sort = { key: k, dir: App.sort.key === k ? -App.sort.dir : -1 }; render(); });
   $("#csv-btn", c).onclick = () => exportTradesCSV(trades);
   $("#au-run", c).onclick = () => AutoReview.run();
   $("#au-run", c).oncontextmenu = e => { e.preventDefault(); if (confirm("重新分析全部交易？（已接受的標記不會被改動）")) AutoReview.run({ force: true }); };
+  $("#au-rv", c).onclick = () => AutoReview.openReview();
   $("#au-cfg", c).onclick = () => AutoReview.openSettings(false);
   $("#au-exp", c).onclick = () => AutoReview.exportReview(filtered());
   $("#tag-file", c).onchange = e => { const f = e.target.files[0]; if (f) f.text().then(importSetupTags).catch(err => UI.toast("Couldn't import tags: " + err.message)); e.target.value = ""; };
@@ -2124,7 +2135,7 @@ function exportTradesCSV(trades) {
 /* ---------- Modal / drawer ---------- */
 function openModal(title, html) { $("#modal").innerHTML = `<div class="modal-h"><h3>${title}</h3><button class="icon-btn" onclick="closeModal()" aria-label="Close">✕</button></div><div class="modal-b">${html}</div>`; $("#modal").classList.add("on"); $("#scrim").classList.add("on"); }
 function closeModal() { $("#modal").classList.remove("on"); if (!$("#drawer").classList.contains("on")) $("#scrim").classList.remove("on"); }
-function closeDrawer() { $("#drawer").classList.remove("on"); $("#scrim").classList.remove("on"); App.drawerTrade = null; }
+function closeDrawer() { $("#drawer").classList.remove("on"); $("#scrim").classList.remove("on"); App.drawerTrade = null; AutoReview.endReview(); }
 
 const annTimers = {};
 function saveAnn(t, patch, immediate) {
@@ -2146,6 +2157,7 @@ function openTrade(id, list) {
   const idx = App.drawerList.indexOf(id);
   $("#drawer").innerHTML = `<div class="drawer-h"><span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.side.toUpperCase()}</span><b>${esc(t.symbol)}</b><span class="muted small">${fmtDate(t.date)}</span><span class="spacer"></span>
     <button class="icon-btn" id="tr-prev" ${idx <= 0 ? "disabled" : ""} aria-label="Previous trade">‹</button><button class="icon-btn" id="tr-next" ${idx < 0 || idx >= App.drawerList.length - 1 ? "disabled" : ""} aria-label="Next trade">›</button><button class="icon-btn" onclick="closeDrawer()" aria-label="Close">✕</button></div>
+  ${AutoReview.reviewTop(t)}
   <div class="drawer-b">
     <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "Open" : fmt$(t.net)}</div></div>
     <div class="kv">
@@ -2159,6 +2171,7 @@ function openTrade(id, list) {
       <div><div class="k">Commission</div><div class="v">${fmt$(t.commission)}</div></div>
       <div><div class="k">Account</div><div class="v small">${esc(t.account)}</div></div>
     </div>
+    ${AutoReview.chartHtml()}
     <label class="f">Setup<select class="sel" id="tr-setup"><option value="">— Select setup —</option>${st.setups.map(s => `<option value="${s.id}" ${s.id === a.setup ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
     ${AutoReview.box(t)}
     ${setup && rulesOf(setup).length ? `<div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Setup rules met</span>${AutoReview.rulesBar(t, a, setup)}${rulesOf(setup).map((r, i) => `<label class="row small" style="gap:8px;font-weight:500;align-items:flex-start"><input type="checkbox" data-rule="${r.id}" ${(a.rules || []).includes(r.id) || (a.rules || []).includes(i) ? "checked" : ""} style="margin-top:3px"> <span>${esc(r.text)}${AutoReview.ruleHintHtml(a, setup, i)}</span></label>`).join("")}</div>` : ""}
@@ -2172,7 +2185,7 @@ function openTrade(id, list) {
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Executions</span><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Side</th><th class="r">Qty</th><th class="r">Price</th><th>Order #</th></tr></thead><tbody>
       ${t.fills.map(f => `<tr><td>${timeOf(f.t)}</td><td>${f.side === "B" ? "Buy" : "Sell"}</td><td class="r">${f.q}</td><td class="r">${fmtNum(f.p)}</td><td class="muted">${esc(f.o)}</td></tr>`).join("")}</tbody></table></div></div>
     <div class="row"><span class="spacer"></span><button class="btn danger" id="tr-del">Delete trade</button></div>
-  </div>`;
+  </div>${AutoReview.reviewFoot(t)}`;
   $("#drawer").classList.add("on"); $("#scrim").classList.add("on");
   const go = d => { const n = App.drawerList[idx + d]; if (n) openTrade(n); };
   $("#tr-prev").onclick = () => go(-1); $("#tr-next").onclick = () => go(1);
@@ -2540,7 +2553,7 @@ function boot() {
     recompute();
   }).then(() => Cloud.start());
   if (Cloud.enabled) {
-    const bar = document.createElement("div"); bar.style.cssText = "position:fixed;right:12px;bottom:10px;z-index:9999;font:12px system-ui;color:#9aa;display:flex;gap:10px;align-items:center";
+    const bar = document.createElement("div"); bar.id = "cloud-bar"; bar.style.cssText = "position:fixed;right:12px;bottom:10px;z-index:9999;font:12px system-ui;color:#9aa;display:flex;gap:10px;align-items:center";
     bar.innerHTML = '<span id="cloud-status"></span><button id="cloud-out" style="font:12px system-ui;background:none;border:1px solid #555;color:#aaa;border-radius:5px;padding:2px 8px;cursor:pointer">登出</button>';
     document.body.appendChild(bar); $("#cloud-out").onclick = () => Cloud.signOut();
   }
@@ -3341,6 +3354,16 @@ const AutoReview = window.AutoReview = (() => {
     return b._ind = { n, e10: ema(b.c, 10), e21: ema(b.c, 21), s50: sma(b.c, 50), s200: sma(b.c, 200), atr: sma(tr, 14), adr: sma(rng, 20), v50: sma(b.v, 50) };
   }
   const idxOn = (b, date) => { let lo = 0, hi = b.d.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (b.d[m] >= date) { r = m; hi = m - 1; } else lo = m + 1; } return r; };
+  // 拆股：股價數據已按拆股調整，但成交價沒有。找出「1 拆 N」的 N（1 = 沒有拆股；0 = 對不上）
+  const SPLITS = [2, 3, 4, 5, 10, 20, 8, 6, 7, 15, 25, 30, 40, 50, 1.5, 1.25, 9, 12];
+  function splitF(t, b) {
+    const i = b ? idxOn(b, t.date) : -1; if (i < 0 || Date.parse(b.d[i]) - Date.parse(t.date) > 7 * 864e5) return 1;
+    const f0 = (t.fills || []).find(f => f.t.slice(0, 10) === t.date && (f.side === "B") === (t.dir > 0));   // 用入場當日第一筆成交（均價可能包括之後加倉）
+    const E = f0 ? f0.p : t.entry, L = b.l[i], H = b.h[i]; if (E >= L * 0.8 && E <= H * 1.2) return 1;
+    const fit = f => E / f >= L * 0.97 && E / f <= H * 1.03;
+    return SPLITS.find(fit) || (r => r ? 1 / r : 0)(SPLITS.find(n => fit(1 / n)));
+  }
+  const splitAdj = (t, f) => f === 1 || !f ? t : { ...t, entry: t.entry / f, exit: t.exit === null || t.exit === undefined ? t.exit : t.exit / f, qty: t.qty * f, ann: t.ann && +t.ann.risk > 0 ? { ...t.ann, risk: t.ann.risk / f } : t.ann };
   const maxOf = (a, s, e) => { let m = -Infinity; for (let i = Math.max(0, s); i <= e; i++) m = Math.max(m, a[i]); return m; };
   const minOf = (a, s, e) => { let m = Infinity; for (let i = Math.max(0, s); i <= e; i++) m = Math.min(m, a[i]); return m; };
   const pct = x => (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + "%";
@@ -3644,7 +3667,8 @@ const AutoReview = window.AutoReview = (() => {
   async function ensureRules(t) {
     const a = App.annMap[t.id] || {}; if (!a.setup || !a.auto || (a.auto.rc && a.auto.rc[a.setup])) return false;
     const c1 = await pGet(tdSymbol(t.symbol)), cm = await pGet("QQQ"); if (!c1 || !c1.bars) return false;
-    const rc = ruleChecks(a.setup, t, c1.bars, cm && cm.bars); if (!rc) return false;
+    const sf = splitF(t, c1.bars); if (!sf) return false;
+    const rc = ruleChecks(a.setup, splitAdj(t, sf), c1.bars, cm && cm.bars); if (!rc) return false;
     const cur = App.annMap[t.id] || {}; saveAnn(t, { auto: { ...cur.auto, rc: { ...(cur.auto.rc || {}), [a.setup]: rc } } }, true);
     return true;
   }
@@ -3664,6 +3688,15 @@ const AutoReview = window.AutoReview = (() => {
     try {
       const C = cfg(), skip = skipSet(), all = App.trades.slice();
       let todo = all.filter(t => (!opts.ids || opts.ids.includes(t.id)) && needsRun(t, opts.force));
+      // 舊結果未處理拆股：只用已存的股價找出受影響的交易，重新分析
+      if (!opts.ids && !opts.force) {
+        const inTodo = new Set(todo.map(t => t.id)), memo = {};
+        for (const t of all) {
+          const au = (App.annMap[t.id] || {}).auto; if (inTodo.has(t.id) || !au || au.skip || au.sf !== undefined) continue;
+          const k = tdSymbol(t.symbol); if (!(k in memo)) memo[k] = ((await pGet(k)) || {}).bars || null;
+          if (memo[k] && splitF(t, memo[k]) !== 1) todo.push(t);
+        }
+      }
       if (!todo.length) { UI.toast("沒有需要分析的新交易"); return; }
       const syms = [...new Set(todo.filter(t => !skip.has(t.symbol) && priceable(t.symbol)).map(t => t.symbol))];
       const need = {}; todo.forEach(t => { const e = (t.exitTime || t.entryTime).slice(0, 10); if (!need[t.symbol] || need[t.symbol] < e) need[t.symbol] = e; });
@@ -3680,11 +3713,12 @@ const AutoReview = window.AutoReview = (() => {
           let auto;
           if (skip.has(t.symbol)) auto = { v: VERSION, at: Date.now(), skip: "長線投資，不覆盤", setup: null, conf: "", why: [], mistakes: [] };
           else {
-            const b = bars[t.symbol] || null;
-            const cls = b ? classify(t, b, mkt) : { setup: null, conf: "低", why: [priceable(t.symbol) ? "沒有股價數據" : "非美股代碼，沒有股價數據"], nodata: true };
-            auto = { v: VERSION, at: Date.now(), setup: cls.setup, conf: cls.conf, why: cls.why, nodata: !!cls.nodata, mistakes: mistakes(t, b, cls, all, C), open: !!t.open };
+            let b = bars[t.symbol] || null; const sf = b ? splitF(t, b) : 1, ta = splitAdj(t, sf); if (!sf) b = null;
+            const cls = b ? classify(ta, b, mkt) : { setup: null, conf: "低", why: [!sf ? "成交價與股價數據對不上（代碼可能曾更改或拆股），請看圖核對" : priceable(t.symbol) ? "沒有股價數據" : "非美股代碼，沒有股價數據"], nodata: true };
+            auto = { v: VERSION, at: Date.now(), setup: cls.setup, conf: cls.conf, why: cls.why, nodata: !!cls.nodata, mistakes: mistakes(ta, b, cls, all, C), open: !!t.open, sf };
+            if (b && sf !== 1) auto.why = [...auto.why, `已按拆股調整（${sf > 1 ? `1 拆 ${sf}` : `${Math.round(1 / sf * 100) / 100} 合 1`}）`];
             // 每個 setup 的規則檢查都預先算好，存進帳戶 → 之後改 setup 也不用再下載股價
-            if (b) { const rc = {}; [...allSids, (App.annMap[t.id] || {}).setup].forEach(sid => { if (sid && !rc[sid]) { const r = ruleChecks(sid, t, b, mkt); if (r) rc[sid] = r; } }); if (Object.keys(rc).length) auto.rc = rc; }
+            if (b) { const rc = {}; [...allSids, (App.annMap[t.id] || {}).setup].forEach(sid => { if (sid && !rc[sid]) { const r = ruleChecks(sid, ta, b, mkt); if (r) rc[sid] = r; } }); if (Object.keys(rc).length) auto.rc = rc; }
           }
           const prev = (App.annMap[t.id] || {}).auto;
           if (prev && prev.done && prev.setup === auto.setup) auto.done = prev.done;
@@ -3723,24 +3757,180 @@ const AutoReview = window.AutoReview = (() => {
   }
 
   /* ---------- 接受 / 略過 ---------- */
-  function accept(t, what) {
-    const a = App.annMap[t.id] || {}, au = a.auto; if (!au) return;
+  // what：all 全部接受｜setup 只接受 setup｜mistakes 只接受錯誤｜keep 保留我選的 setup，接受錯誤｜dismiss 略過
+  function acceptPatch(t, what) {
+    const a = App.annMap[t.id] || {}, au = a.auto; if (!au) return null;
     const patch = { auto: { ...au, done: what === "dismiss" ? "dismissed" : "accepted" } };
     if (what !== "dismiss") {
       if ((what === "all" || what === "setup") && au.setup) {
         if (!settings().setups.some(s => s.id === au.setup)) { const o = ONENOTE_SETUPS.find(x => x.id === au.setup); if (o) saveSetups([...settings().setups, { ...o, rules: rulesOf(o) }]); }
         patch.setup = au.setup;
         const so = settings().setups.find(s => s.id === au.setup), okIds = so ? okRuleIds({ auto: au }, so) : null;
-        patch.rules = a.setup === au.setup && (a.rules || []).length ? a.rules : (okIds || []);
+        if (a.setup === au.setup && ((a.rules || []).length || a.rulesAuto)) patch.rules = a.rules || [];
+        else { patch.rules = okIds || []; patch.rulesAuto = true; }
       }
-      if ((what === "all" || what === "mistakes") && au.mistakes.length) {
-        const labels = au.mistakes.map(m => m.label), st = settings();
+      // 你自己選了 setup，就不會再加「Off-plan setup」
+      const ms = au.mistakes.filter(m => !(m.id === "offplan" && a.setup));
+      if (what !== "setup" && ms.length) {
+        const labels = ms.map(m => m.label), st = settings();
         const missing = labels.filter(l => !st.mistakes.includes(l)); if (missing.length) saveSettingsPatch({ mistakes: [...st.mistakes, ...missing] });
         patch.mistakes = [...new Set([...(a.mistakes || []), ...labels])];
       }
       if (what === "setup") patch.auto.done = au.mistakes.length && !(a.mistakes || []).length ? null : "accepted";
     }
-    saveAnn(t, patch, true); recomputeSoft();
+    return patch;
+  }
+  function accept(t, what) { const patch = acceptPatch(t, what); if (!patch) return; saveAnn(t, patch, true); recomputeSoft(); }
+
+  /* ---------- 快速複核 ---------- */
+  let rv = null, bulkUndo = null;                          // rv = { ids, total, undo: [{id, ann}] }
+  const annOf = id => App.annMap[id] || {};
+  const isPend = id => pending({ ann: annOf(id) });
+  const setupName = id => (settings().setups.find(s => s.id === id) || ONENOTE_SETUPS.find(s => s.id === id) || { name: id || "無 setup" }).name;
+  const conflict = a => !!(a.setup && a.auto && a.setup !== a.auto.setup);
+  const sure = t => { const a = annOf(t.id), au = a.auto; return pending({ ann: a }) && !!au.setup && !au.nodata && au.conf !== "低" && !conflict(a); };
+  // 用快照完整還原（取代，不是合併）
+  function restoreAnn(list) {
+    const byDate = {};
+    list.forEach(({ id, ann }) => { const t = App.trades.find(x => x.id === id); if (t) (byDate[t.date] = byDate[t.date] || []).push([id, ann]); });
+    for (const [d, xs] of Object.entries(byDate)) { const doc = JSON.parse(JSON.stringify(dayDoc(d))); doc.ann = doc.ann || {}; xs.forEach(([id, ann]) => { doc.ann[id] = ann; }); Store.saveDay(d, doc); }
+    recompute();
+  }
+  const snap = id => ({ id, ann: JSON.parse(JSON.stringify(annOf(id))) });
+  function openReview() {
+    const list = filtered().filter(t => isPend(t.id)), ok = list.filter(sure), allN = App.trades.filter(t => isPend(t.id)).length;
+    const other = allN > list.length ? `<div class="small muted">這裡只計目前篩選的日期。全部日期共有 ${allN} 筆未複核，可先在頁頂改選「All time」。</div>` : "";
+    const undo = bulkUndo ? `<div class="banner"><span>剛才一次過接受了 ${bulkUndo.length} 筆。</span><button class="btn small" id="rv-bundo">全部復原</button></div>` : "";
+    openModal("快速複核", `<div style="display:flex;flex-direction:column;gap:14px">${undo}
+      ${list.length ? `<div>有 <b>${list.length}</b> 筆自動建議等你決定：信心中／高並有 setup <b>${ok.length}</b> 筆，其餘 <b>${list.length - ok.length}</b> 筆需要你看圖。</div>${other}
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="rv-go">逐筆複核（${list.length}）</button>${ok.length ? `<button class="btn" id="rv-bulk">一次過接受信心中／高（${ok.length}）…</button>` : ""}</div>
+      <div class="small muted">逐筆複核時可用鍵盤：A 接受　S 略過　N 之後再看　Z 復原</div>`
+      : `<div>目前篩選的日期沒有未複核的交易。</div>${other}<div class="small muted">如果剛匯入新交易，請先按「自動覆盤」。</div>`}</div>`);
+    const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
+    on("#rv-go", () => startReview(list)); on("#rv-bulk", () => openBulk(ok));
+    on("#rv-bundo", () => { const n = bulkUndo.length; restoreAnn(bulkUndo); bulkUndo = null; closeModal(); UI.toast(`已復原 ${n} 筆`); });
+  }
+  function openBulk(list) {
+    openModal("一次過接受", `<div style="display:flex;flex-direction:column;gap:12px"><div class="small t2">會填上 setup、符合的規則和錯誤標籤。不想接受的，先取消剔號。</div>
+      <div class="tbl-wrap" style="max-height:46vh;overflow:auto"><table class="tbl"><thead><tr><th></th><th>日期</th><th>代碼</th><th>Setup</th><th>信心</th><th>錯誤</th></tr></thead><tbody>
+      ${list.map(t => { const au = annOf(t.id).auto; return `<tr><td><input type="checkbox" data-bk="${esc(t.id)}" checked aria-label="接受 ${esc(t.symbol)}"></td><td style="white-space:nowrap">${esc(t.date)}</td><td>${esc(t.symbol)}</td><td style="white-space:normal;min-width:120px">${esc(setupName(au.setup))}</td><td>${esc(au.conf)}</td><td class="small" style="white-space:normal;min-width:150px">${au.mistakes.map(m => esc(m.label)).join("、") || "—"}</td></tr>`; }).join("")}</tbody></table></div>
+      <div class="row" style="gap:8px"><button class="btn ghost" id="bk-none">全部取消</button><span class="spacer"></span><button class="btn" onclick="closeModal()">返回</button><button class="btn primary" id="bk-go">接受 ${list.length} 筆</button></div></div>`);
+    const picked = () => $$("[data-bk]").filter(x => x.checked).map(x => x.dataset.bk);
+    const upd = () => { const n = picked().length; $("#bk-go").textContent = `接受 ${n} 筆`; $("#bk-go").disabled = !n; };
+    $$("[data-bk]").forEach(x => x.onchange = upd);
+    $("#bk-none").onclick = () => { $$("[data-bk]").forEach(x => { x.checked = false; }); upd(); };
+    $("#bk-go").onclick = () => {
+      const ts = list.filter(t => picked().includes(t.id) && sure(t)), before = ts.map(t => snap(t.id));
+      const after = ts.map(t => { const patch = acceptPatch(t, "all"); return { id: t.id, ann: { ...annOf(t.id), ...patch } }; });
+      restoreAnn(after); bulkUndo = before; closeModal();
+      UI.toast(`已接受 ${ts.length} 筆。要復原，再按「快速複核」`);
+    };
+  }
+  function startReview(list) {
+    const rank = t => sure(t) ? 0 : annOf(t.id).auto.setup ? 1 : 2;
+    const ids = list.slice().sort((x, y) => rank(x) - rank(y) || (x.entryTime < y.entryTime ? 1 : -1)).map(t => t.id);
+    if (!ids.length) return;
+    rv = { ids, undo: [] }; closeModal(); openTrade(ids[0], ids);
+  }
+  function endReview() { rv = null; }
+  function nextReview(id) {
+    const k = rv.ids.indexOf(id), order = [...rv.ids.slice(k + 1), ...rv.ids.slice(0, k + 1)], n = order.find(isPend);
+    if (n) { openTrade(n, rv.ids); return; }
+    const c = rv.undo.length; closeDrawer(); UI.toast(`複核完成，今次處理了 ${c} 筆`);
+  }
+  function act(what) {
+    const id = App.drawerTrade; if (!rv || !id) return;
+    if (what === "end") { closeDrawer(); return; }
+    if (what === "undo") { const u = rv.undo.pop(); if (!u) { UI.toast("沒有可復原的步驟"); return; } restoreAnn([u]); openTrade(u.id, rv.ids); return; }
+    if (what === "next") { nextReview(id); return; }
+    const t = App.trades.find(x => x.id === id); if (!t) return;
+    if (isPend(id)) { rv.undo.push(snap(id)); accept(t, what === "yes" ? (conflict(annOf(id)) ? "keep" : "all") : what); }
+    nextReview(id);
+  }
+  const inReview = id => !!(rv && rv.ids.includes(id));
+  function reviewTop(t) {
+    if (!inReview(t.id)) return "";
+    const left = rv.ids.filter(isPend).length, all = rv.ids.length;
+    return `<div class="rv-top"><b>快速複核</b><span class="small muted">已處理 ${all - left}／${all}</span><div class="rv-prog"><i style="width:${((all - left) / all * 100).toFixed(1)}%"></i></div><button class="btn ghost small" data-rv="undo" ${rv.undo.length ? "" : "disabled"}>復原上一筆</button><button class="btn ghost small" data-rv="end">結束</button>
+      <div class="rv-sum"><b class="${t.open ? "" : plClass(t.net)}">${t.open ? "未平倉" : fmt$(t.net)}</b><span>入場 ${fmtNum(t.entry)}</span><span>出場 ${t.exit !== null && t.exit !== undefined ? fmtNum(t.exit) : "—"}</span><span>${t.qty} 股</span>${t.open ? "" : `<span>持有 ${fmtDur(t.duration)}</span>`}</div></div>`;
+  }
+  function reviewFoot(t) {
+    if (!inReview(t.id)) return "";
+    const a = annOf(t.id), p = isPend(t.id), cf = p && conflict(a), nm = a.auto && a.auto.mistakes.filter(m => !(m.id === "offplan" && a.setup)).length;
+    return `<div class="rv-foot">${cf ? `<div class="small t2" style="flex-basis:100%">會保留你選的 setup：<b>${esc(setupName(a.setup))}</b></div>` : ""}
+      ${p ? `<button class="btn" data-rv="dismiss" title="快捷鍵 S">略過建議</button><button class="btn" data-rv="next" title="快捷鍵 N">之後再看</button><span class="spacer"></span>${nm && !cf ? `<button class="btn" data-rv="mistakes">只接受錯誤</button>` : ""}<button class="btn primary" data-rv="yes" title="快捷鍵 A">${cf ? "保留並下一筆" : "接受，下一筆"}</button>`
+        : `<span class="small muted">這筆已處理</span><span class="spacer"></span><button class="btn primary" data-rv="next">下一筆</button>`}</div>`;
+  }
+  document.addEventListener("keydown", e => {
+    if (!rv || !App.drawerTrade || e.metaKey || e.ctrlKey || e.altKey || e.repeat || $("#modal").classList.contains("on") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    const w = { a: "yes", s: "dismiss", n: "next", z: "undo" }[e.key.toLowerCase()]; if (w) { e.preventDefault(); act(w); }
+  });
+
+  /* ---------- 日線圖（紅升綠跌；EMA 9／21、SMA 50／200） ---------- */
+  const MA = [["EMA 9", "#f08c00", b => ema(b.c, 9)], ["EMA 21", "#2b8a3e", b => ema(b.c, 21)], ["SMA 50", "#1c6fd6", b => sma(b.c, 50)], ["SMA 200", "#8e44ad", b => sma(b.c, 200)]];
+  const UP = "#d93636", DN = "#1a9850";
+  let chartN = 126;
+  const chartHtml = () => `<div class="px-chart" id="px-chart"><div class="small muted">載入圖表…</div></div>`;
+  async function drawChart(t) {
+    let rec = null; try { rec = await pGet(tdSymbol(t.symbol)); } catch (e) {}
+    const el = $("#px-chart"); if (!el || App.drawerTrade !== t.id) return;
+    const b = rec && rec.bars, i0 = b ? idxOn(b, t.date) : -1;
+    if (i0 >= 0 && Date.parse(b.d[i0]) - Date.parse(t.date) > 7 * 864e5) { el.innerHTML = `<div class="small muted">這隻股票的股價資料由 ${esc(b.d[0])} 才開始，沒有入場當日的圖。代碼可能曾更改。</div>`; return; }
+    if (i0 < 0) {
+      if (!priceable(t.symbol)) { el.innerHTML = `<div class="small muted">這個代碼不是美股，沒有日線圖。</div>`; return; }
+      el.innerHTML = `<div class="row" style="gap:8px"><span class="small muted">${b ? "已存的股價未包括入場日。" : "這個瀏覽器未有這隻股票的股價。"}</span><span class="spacer"></span><button class="btn small" id="px-get">下載股價</button></div>`;
+      $("#px-get").onclick = async () => {
+        if (!getKey()) { openSettings(true); return; }
+        const bn = $("#px-get"); bn.disabled = true; bn.textContent = "下載中…";
+        try { const r = await barsFor(t.symbol, (t.exitTime || t.entryTime).slice(0, 10)); if (!r) UI.toast("Twelve Data 沒有這隻股票的股價"); else if (idxOn(r, t.date) < 0) UI.toast("最新股價仍未包括入場日，請收市後再試"); }
+        catch (e) { UI.toast(String(e.message).startsWith("badkey") ? "Twelve Data API key 無效" : "下載失敗，請稍後再試"); }
+        drawChart(t);
+      };
+      return;
+    }
+    const sf = splitF(t, b), F = sf || 1, odd = !sf;
+    const last = b.d.length - 1, xd = !t.open && t.exitTime ? t.exitTime.slice(0, 10) : null, ix = xd ? idxOn(b, xd) : -1;
+    const s = Math.max(0, i0 - chartN), e = ix < 0 ? last : Math.min(last, ix + 20), n = e - s + 1;
+    const W = Math.max(280, el.clientWidth - 2), H = 312, PR = 50, T = 26, PH = 226, VT = T + PH + 22, VH = 34;
+    const mas = MA.map(m => m[2](b));
+    // 同一日、同一方向的成交合併成一個箭嘴（均價）
+    const g = {}; t.fills.forEach(f => { const k = idxOn(b, f.t.slice(0, 10)); if (k < 0) return; const o = g[k + f.side] = g[k + f.side] || { k, side: f.side, q: 0, v: 0 }; o.q += Math.abs(f.q); o.v += Math.abs(f.q) * f.p / F; });
+    const marks = Object.values(g).map(o => ({ ...o, p: o.v / o.q, exit: (o.side === "B") !== (t.dir > 0) })).sort((x, y) => x.k - y.k);
+    let lo = minOf(b.l, s, e), hi = maxOf(b.h, s, e);
+    if (!odd) marks.forEach(m => { lo = Math.min(lo, m.p); hi = Math.max(hi, m.p); });
+    const pad = (hi - lo) * 0.14 || 1; lo = Math.max(0, lo - pad); hi += pad;
+    const pw = W - PR, X = k => (k - s + 0.5) * pw / n, Y = v => T + (hi - v) / (hi - lo) * PH, bw = Math.max(1, Math.min(9, pw / n * 0.65));
+    const vmax = maxOf(b.v, s, e) || 1, f1 = x => x.toFixed(1); let g0 = "";
+    for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g0 += `<line x1="0" x2="${pw}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="#eceef4"/><text x="${pw + 6}" y="${f1(Y(v) + 4)}">${v >= 1000 ? v.toFixed(0) : v.toFixed(2)}</text>`; }
+    let lastX = -99; for (let k = s; k <= e; k++) if (k > s && b.d[k].slice(0, 7) !== b.d[k - 1].slice(0, 7) && X(k) - lastX > 52 && X(k) < pw - 40) { lastX = X(k); g0 += `<text x="${f1(X(k))}" y="${T + PH + 15}">${b.d[k].slice(2, 7).replace("-", "/")}</text>`; }
+    let cd = ""; for (let k = s; k <= e; k++) { const col = b.c[k] >= b.o[k] ? UP : DN, y1 = Y(Math.max(b.o[k], b.c[k])), y2 = Y(Math.min(b.o[k], b.c[k])), x = X(k), vh = b.v[k] / vmax * VH;
+      cd += `<path d="M${f1(x)} ${f1(Y(b.h[k]))}V${f1(Y(b.l[k]))}" stroke="${col}"/><rect x="${f1(x - bw / 2)}" y="${f1(y1)}" width="${f1(bw)}" height="${f1(Math.max(1, y2 - y1))}" fill="${col}"/><rect x="${f1(x - bw / 2)}" y="${f1(VT + VH - vh)}" width="${f1(bw)}" height="${f1(vh)}" fill="${col}" opacity=".45"/>`; }
+    const ln = mas.map((m, q) => { let d = "", pen = false; for (let k = s; k <= e; k++) { const v = m[k]; if (v === null || v === undefined || v < lo || v > hi) { pen = false; continue; } d += (pen ? "L" : "M") + f1(X(k)) + " " + f1(Y(v)); pen = true; } return `<path d="${d}" fill="none" stroke="${MA[q][1]}" stroke-width="1.4"/>`; }).join("");
+    // 箭嘴 + 文字（文字會避開其他文字）
+    const used = [], hit = r => used.some(u => r.x < u.x + u.w && r.x + r.w > u.x && r.y < u.y + u.h && r.y + r.h > u.y);
+    const mk = marks.map(m => {
+      const buy = m.side === "B", x = X(m.k), col = buy ? "#111827" : "#c2410c", y = buy ? Y(b.l[m.k]) + 5 : Y(b.h[m.k]) - 5, d = buy ? 1 : -1;
+      const ret = m.exit && t.entry ? t.dir * (m.p * F / t.entry - 1) : null, verb = t.dir > 0 ? (buy ? "買" : "賣") : (buy ? "平倉" : "沽空");
+      const txt = `${verb} ${b.d[m.k].slice(5).replace("-", "/")}` + (ret !== null ? ` ${pct(ret)}` : ""), w = txt.length * 6.6 + 8;
+      const r = { x: Math.min(Math.max(0, x - w / 2), pw - w), y: y + (buy ? 11 : -25), w, h: 14 };
+      // 先找不壓住蠟燭和其他文字的位置；找不到就只避開其他文字
+      const onBar = q => { for (let k = s; k <= e; k++) if (X(k) > q.x - 2 && X(k) < q.x + q.w + 2 && Y(b.h[k]) < q.y + q.h && Y(b.l[k]) > q.y) return true; return false; };
+      const y0 = r.y, fits = q => q.y >= 0 && q.y <= T + PH - 14, tryY = (dir, bad) => { for (let z = 0; z < 40; z++) { const q = { ...r, y: y0 + dir * z * 6 }; if (!fits(q)) { if (z) return null; continue; } if (!bad(q)) return q; } return null; };
+      const pos = tryY(d, q => hit(q) || onBar(q)) || tryY(-d, q => hit(q) || onBar(q)) || tryY(d, hit) || tryY(-d, hit);
+      r.y = pos ? pos.y : Math.min(Math.max(0, y0), T + PH - 14);
+      used.push({ ...r });
+      const ly = r.y > y ? r.y : r.y + 14, lead = Math.abs(ly - (y + 9 * d)) > 14 ? `<path d="M${f1(x)} ${f1(y + 9 * d)}L${f1(Math.min(Math.max(x, r.x + 4), r.x + w - 4))} ${f1(ly)}" stroke="${col}" stroke-width=".8" opacity=".6"/>` : "";
+      return lead + `<path d="M${f1(x)} ${f1(y)}l-5 ${9 * d}h10z" fill="${col}"/>${odd ? "" : `<path d="M${f1(x - 6)} ${f1(Y(m.p))}h12" stroke="${col}" stroke-width="2"/>`}<text x="${f1(r.x + 4)}" y="${f1(r.y + 11)}" style="font-weight:700;fill:${col};paint-order:stroke;stroke:#fff;stroke-width:3px">${txt}</text>`;
+    }).join("");
+    el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap"><b>日線圖</b><span class="spacer"></span><div class="seg mini" role="group" aria-label="入場前顯示多久">${[[63, "3 個月"], [126, "6 個月"], [252, "1 年"]].map(([v, l]) => `<button data-pxn="${v}" class="${chartN === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      <div class="px-leg">${MA.map(m => `<span><i style="background:${m[1]}"></i>${m[0]}</span>`).join("")}<span>紅升綠跌</span></div>
+      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.symbol)} 日線圖及買賣位置">${g0}${cd}${ln}${mk}<path id="px-cx" stroke="#9ca3af" stroke-dasharray="3 3"/></svg>
+      <div class="px-tip" id="px-tip"></div>`;
+    const tip = $("#px-tip"), cx = $("#px-cx"), base = odd ? "成交價與圖上股價對不上，箭嘴只表示日期。" : F !== 1 ? `圖上股價已按之後的拆股調整（${F > 1 ? `1 拆 ${F}` : `${Math.round(1 / F * 100) / 100} 合 1`}），成交價已同樣調整。` : "把滑鼠移到圖上，可看當日價格。橫線是你的成交均價。"; tip.textContent = base;
+    const sv = el.querySelector("svg");
+    sv.onpointermove = ev => { const k = s + Math.floor((ev.clientX - sv.getBoundingClientRect().left) / pw * n); if (k < s || k > e) return; cx.setAttribute("d", `M${f1(X(k))} ${T}V${VT + VH}`); tip.textContent = `${b.d[k]}　開 ${f2(b.o[k])}　高 ${f2(b.h[k])}　低 ${f2(b.l[k])}　收 ${f2(b.c[k])}` + (k ? `（${pct(b.c[k] / b.c[k - 1] - 1)}）` : ""); };
+    sv.onpointerleave = () => { cx.removeAttribute("d"); tip.textContent = base; };
+    el.querySelectorAll("[data-pxn]").forEach(x => x.onclick = () => { chartN = +x.dataset.pxn; drawChart(t); });
   }
   const pending = t => { const au = t.ann && t.ann.auto; return !!(au && !au.skip && !au.done); };
   const needsHuman = t => { const au = t.ann && t.ann.auto; return !!(au && !au.skip && (au.conf === "低" || au.nodata)); };
@@ -3758,11 +3948,13 @@ const AutoReview = window.AutoReview = (() => {
       ${au.why && au.why.length ? `<ul class="auto-why">${au.why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
       <div class="small t2" style="margin-top:6px">錯誤</div>
       ${au.mistakes.length ? `<ul class="auto-why">${au.mistakes.map(m => `<li><b>${esc(m.label)}</b>：${esc(m.why)}</li>`).join("")}</ul>` : `<div class="small muted">沒有發現規則上的錯誤</div>`}
-      ${au.done ? "" : `<div class="row" style="gap:6px;margin-top:8px"><span class="spacer"></span><button class="btn ghost small" data-au="dismiss">略過</button>${au.mistakes.length ? `<button class="btn small" data-au="mistakes">只接受錯誤</button>` : ""}<button class="btn primary small" data-au="all">全部接受</button></div>`}
+      ${au.done || inReview(t.id) ? "" : `<div class="row" style="gap:6px;margin-top:8px"><span class="spacer"></span><button class="btn ghost small" data-au="dismiss">略過</button>${au.mistakes.length ? `<button class="btn small" data-au="mistakes">只接受錯誤</button>` : ""}<button class="btn primary small" data-au="all">全部接受</button></div>`}
       ${needsHuman({ ann: a }) && !au.done ? `<div class="small muted" style="margin-top:6px">信心低：建議放入「待複核」清單交給 AI 看圖複核。</div>` : ""}</div>`;
   }
   function bindBox(t) {
     $$("[data-au]").forEach(bn => bn.onclick = () => { accept(t, bn.dataset.au); setTimeout(() => openTrade(t.id), 80); });
+    $$("[data-rv]").forEach(bn => bn.onclick = () => act(bn.dataset.rv));
+    drawChart(t);
     const rb = $("#au-rules"); if (rb) rb.onclick = () => { if (applyRules(t)) { recomputeSoft(); openTrade(t.id); UI.toast("已按自動檢查勾選規則，你仍可逐項修改"); } };
     const r1 = $("#au-run1"); if (r1) r1.onclick = () => run({ ids: [t.id], force: true }).then(() => openTrade(t.id));
   }
@@ -3801,7 +3993,7 @@ const AutoReview = window.AutoReview = (() => {
     };
     $("#au-clear").onclick = async () => { const db = await openP(); db.transaction("bars", "readwrite").objectStore("bars").clear(); UI.toast("已清除股價快取"); };
   }
-  return { ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, autoTick, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
+  return { ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, autoTick, openReview, endReview, reviewTop, reviewFoot, chartHtml, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
 })();
 
 /* ===== Autocorrect: fixes common misspellings as you type (Backspace right after a fix undoes it) ===== */
