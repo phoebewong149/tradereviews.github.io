@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -353,12 +353,30 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .rv-top + .drawer-b>:first-child,.rv-top + .drawer-b>.kv{display:none}.rv-top + .drawer-b>.px-chart{order:-2}.rv-top + .drawer-b>.auto-box{order:-1}
 .rv-prog{flex:1;min-width:24px;height:5px;border-radius:9px;background:var(--border);overflow:hidden}.rv-prog i{display:block;height:100%;background:var(--accent)}
 .rv-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--border);background:var(--card)}
-body:has(.drawer.on .rv-foot) #cloud-bar{display:none!important}
 .px-chart{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:#fff;color:#14142b;color-scheme:light;--card:#fff;--card-2:#f8f9fc;--border:#e4e6ef;--text:#14142b;--text-2:#55566b;--muted:#6f7086}
 .px-chart svg{display:block;max-width:100%;touch-action:pan-y}.px-chart svg text{font:11px Inter,system-ui,sans-serif;fill:#55566b}
 .px-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55566b;margin:6px 0 2px}.px-leg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .px-tip{font-size:12px;color:#55566b;min-height:18px;margin-top:4px}
 .btn.small{padding:4px 10px;font-size:12.5px}
+.stop-box{border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.side-tag{white-space:nowrap;flex:none}
+.more-btn{display:none}
+#cloud-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--side-text)}
+#cloud-out{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:7px;padding:5px 12px;cursor:pointer;white-space:nowrap}
+.wk-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wk-nav b{font-size:16px}
+.wk-note{border-left:3px solid var(--accent);padding:10px 14px;background:var(--accent-soft);border-radius:8px;white-space:pre-wrap}
+.wk-refl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.wk-refl textarea{min-height:110px}
+@media (max-width:860px){
+  .more-btn{display:inline-flex}
+  .filters{display:grid;grid-template-columns:1fr auto;width:100%}.filters:not(.open)>#f-account,.filters:not(.open)>#f-symbol,.filters:not(.open)>#f-setup{display:none}.filters>.inp{order:2}.filters.open>#f-account,.filters.open>#f-symbol,.filters.open>#f-setup{order:3;grid-column:1/-1}
+  .kpi:has(.wl-bar){flex-direction:column;align-items:stretch}.kpi .wl-bar{width:100%}
+  .topbar .filters{order:9}.topbar h1{flex:1}
+  .card-h:has(>.log-act){flex-direction:column;align-items:stretch}.content .card-h>.seg{align-self:flex-start}
+  .log-act:not(.open)>.lg-x{display:none}
+  .content .card-h>.seg{overflow-x:auto;flex-wrap:nowrap;max-width:100%}.content .card-h>.seg button{white-space:nowrap;flex:none}
+  .side-foot{display:block;margin-top:auto;padding:0}.side-foot #store-status,.side-foot .credit,#cloud-status{display:none}#cloud-out{padding:8px 6px}
+  .wk-refl{grid-template-columns:1fr}
+}
 </style>
 <script data-goatcounter="https://drozier.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -727,10 +745,13 @@ const Core = (() => {
   }
   function enrich(trades, settings, annByTrade) {
     return trades.map(t => {
-      const ann = annByTrade[t.id] || {};
+      let ann = annByTrade[t.id] || {};
       const commission = commissionFor(t, settings);
       const net = t.gross - commission;
       const inst = (settings.instruments || {})[t.root] || {};
+      // 有填止蝕價，就由止蝕價計每股風險
+      const st = +ann.stop, stopRisk = st > 0 && (t.dir > 0 ? st < t.entry : st > t.entry) ? Math.abs(t.entry - st) : 0;
+      if (stopRisk) ann = { ...ann, risk: stopRisk };
       const risk = +ann.risk > 0 ? +ann.risk : (+inst.risk > 0 ? +inst.risk : (+settings.defaultRisk > 0 ? +settings.defaultRisk : 0));
       const r = risk > 0 && !t.open ? t.points / risk : null;
       return { ...t, ann, commission, net, risk, r };
@@ -1087,14 +1108,101 @@ function settings() {
 }
 function saveSettingsPatch(patch) { Store.saveSettings({ ...settings(), ...patch }); recompute(); }
 
+/* ===== 中文介面：只改顯示文字，不改你的資料、標籤或匯出檔 ===== */
+const ZH = {
+  "Dashboard":"總覽","Daily Journal":"每日日誌","Trade Log":"交易紀錄","Reports":"報告","Playbook":"Setup 手冊","Progress Tracker":"紀律追蹤","Settings":"設定","Weekly Review":"每週覆盤",
+  "Folders":"圖片資料夾","Winning Trades":"贏的交易","Winning Entries":"贏的入場","Losing Trades":"輸的交易","Losing Entries":"輸的入場","Trading Journal":"交易覆盤","Add trades":"新增交易","Import trades":"匯入交易",
+  "Saved privately in this browser":"已儲存在這個瀏覽器","Not saved (browser storage blocked)":"沒有儲存（瀏覽器封鎖了儲存空間）","Your data never leaves this device. Export a backup from Settings.":"可在「設定」匯出備份。",
+  "All time":"全部日期","Today":"今日","This week":"本週","This month":"本月","Last month":"上月","Last 30 days":"最近 30 日","Last 90 days":"最近 90 日","Year to date":"今年至今","Custom range":"自訂日期","All accounts":"全部帳戶","All symbols":"全部股票","All setups":"全部 setup","No setup tagged":"未選 setup",
+  "Date range":"日期範圍","Account":"帳戶","Symbol":"代碼","Setup":"Setup","From":"由","To":"至","Open menu":"打開選單","Toggle dark mode":"切換深色模式","Screenshot this page":"為此頁截圖","Screenshot this page (without the side menu)":"為此頁截圖（不包括側欄）",
+  "sample data":"示範資料","Remove sample data":"移除示範資料","You're looking at":"你正在看","Import your own trades whenever you're ready.":"隨時可以匯入你自己的交易。",". Import your own trades whenever you're ready.":"。隨時可以匯入你自己的交易。",
+  "Import your first trades":"匯入你的第一批交易","Explore with sample data":"用示範資料試用","Everything you add is stored privately in this browser. Nothing is uploaded.":"資料會儲存在這個瀏覽器；登入後會同步到你的雲端帳戶。",
+  "Export your trade history from your trading platform as a CSV — Rithmic, NinjaTrader, Tradovate, TopstepX, thinkorswim and most others work — and drop it in. Your dashboard, calendar and reports build themselves from there.":"從券商（例如 IBKR）匯出 CSV 活動賬單，拖進來就可以。總覽、日曆和報告會自動產生。",
+  "Net P&L":"淨盈虧","Gross P&L":"毛盈虧","Net R":"淨 R","Trade win %":"交易勝率","Win %":"勝率","Profit factor":"獲利因子","Day win %":"日勝率","Avg win / avg loss":"平均賺蝕比","Avg win / loss":"平均賺／蝕","Avg R":"平均 R","Money":"金額","R-multiples":"R 倍數","Show in":"顯示單位","Show Net P&L in":"淨盈虧顯示單位",
+  "Set a default risk":"設定預設風險","to see R":"才可看到 R","to see R.":"才可看到 R。","Set risk for R-multiples":"填止蝕價後會顯示 R","No trades have a risk set yet.":"未有交易填了止蝕價。","No initial risk set":"未填止蝕價",
+  "P&L is gross — your export has no commission column and no commission rate is set.":"現時是毛盈虧：匯出檔沒有佣金欄，亦未設定佣金。","Set your round-turn commission":"設定來回佣金","to see true net P&L.":"才可看到真正淨盈虧。",
+  "Edge score":"優勢分數","Edge score components":"優勢分數組成","Average of six components, each scaled 0–100":"六個項目的平均分，每項 0–100","Avg win/loss":"平均賺蝕比","Recovery":"回復力","Discipline":"紀律",
+  "Daily net cumulative P&L":"累計淨盈虧","Daily net cumulative P&L (R)":"累計淨盈虧（R）","Net daily P&L":"每日淨盈虧","Net daily P&L (R)":"每日淨盈虧（R）","Recent trades":"最近交易","View all":"查看全部",
+  "Previous month":"上個月","Next month":"下個月","Show calendar in":"日曆顯示單位","Show money":"顯示金額","Show R-multiples":"顯示 R 倍數","Week":"週","no R":"沒有 R","Day grade (average of graded trades)":"當日評級（已評級交易的平均）","or enter it on the trade.":"，或在交易內填止蝕價。",
+  "Gross wins vs gross losses":"總賺與總蝕","Intraday cumulative P&L":"當日累計盈虧",
+  "Trades":"交易","All":"全部","Winners":"賺","Losers":"蝕","Needs review":"未填齊","Broke plan":"違反計劃","Import setup tags":"匯入 setup 標籤","Export CSV":"匯出 CSV","CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)":"CSV 需要 id（或 symbol + entry_time）和 setup 欄，可加 mistakes 欄（用 ; 分隔）",
+  "Date":"日期","Open":"入場時間","Side":"方向","Qty":"數量","Entry":"入場價","Exit":"出場價","Points":"每股盈虧","Duration":"持有時間","Mistakes":"錯誤","Grade":"評級","Plan":"計劃","open":"未平倉","Followed plan":"跟從計劃","No trades in this view.":"這個篩選沒有交易。",
+  "Long":"做多","Short":"做空","Buy":"買","Sell":"賣",
+  "Journal date":"日誌日期","+ Journal entry":"＋ 寫日誌","Selected":"已選","Mood":"心情","Mood…":"心情…","Great":"很好","Good":"好","Neutral":"平常","Tired":"疲倦","Stressed":"有壓力","Tilted":"失控","Total trades":"交易總數","Winners / losers":"賺／蝕","Commissions":"佣金","Commission":"佣金","Contracts":"股數","Load more days":"載入更多日子",
+  "Pre-market plan":"盤前計劃","Post-session review":"收市後覆盤","Bias, key levels, what an A+ setup looks like today…":"大市方向、關鍵價位、今日的 A+ setup 會是怎樣…","What did I do well? Where did I deviate? One thing to fix tomorrow.":"做得好的地方？哪裡偏離了計劃？明日要改善的一件事。",
+  "Pre-market screenshots":"盤前截圖","Pre-market screenshot":"盤前截圖","+ Add screenshot":"＋ 加入截圖","Click to browse, drop, or Ctrl/Cmd+V":"按一下選檔、拖放或 Ctrl／Cmd+V","Paste screenshot":"貼上截圖","Open screenshot":"打開截圖",
+  "☁ Synced":"☁ 已同步","☁ Syncing…":"☁ 同步中…","☁ Offline – will retry":"☁ 離線，稍後重試","Loading your journal…":"載入中…","Overview":"總覽","Setups":"Setup","Day & time":"星期及時間","Long vs short":"做多／做空","Symbols":"股票","Emotions":"情緒","Statistics":"統計","Winning trades":"賺錢交易","Losing trades":"蝕錢交易","Breakeven trades":"打和交易","Average winning trade":"平均每筆賺","Average losing trade":"平均每筆蝕","Expectancy per trade":"每筆期望值","Expectancy":"期望值","Average R-multiple":"平均 R 倍數","Largest win":"最大一筆賺","Largest loss":"最大一筆蝕","Max consecutive wins":"最多連續賺","Max consecutive losses":"最多連續蝕","Max drawdown":"最大回撤","Recovery factor":"回復系數","Avg hold — winners":"平均持有時間（賺）","Avg hold — losers":"平均持有時間（蝕）","Trading days":"交易日數","Winning days":"賺錢日數","Losing days":"蝕錢日數","Average daily P&L":"平均每日盈虧","Best day":"最好一日","Worst day":"最差一日","Contracts traded":"成交股數","Longs / shorts":"做多／做空筆數","Cumulative P&L by trade":"逐筆累計盈虧","Drawdown":"回撤",
+  "Performance by setup":"各 setup 表現","(deleted setup)":"（已刪除的 setup）","Performance by mistake":"各錯誤的影響","✓ No mistakes tagged":"✓ 沒有標記錯誤","Followed plan vs broke plan":"跟從計劃與違反計劃","Not marked":"未標記","By day of week":"按星期","Entry window size":"時段長度","15 min":"15 分鐘","30 min":"30 分鐘","1 hour":"1 小時","By hold time":"按持有時間","By instrument":"按股票","By account":"按帳戶","By emotion at entry":"按入場情緒","Distribution by R-multiple (count of trades = table)":"R 倍數分佈","Avg / trade":"每筆平均","No data yet.":"未有資料。","No R-multiples yet":"未有 R 倍數",
+  "< 1 min":"少於 1 分鐘","1–3 min":"1–3 分鐘","3–5 min":"3–5 分鐘","5–10 min":"5–10 分鐘","10–20 min":"10–20 分鐘","20–60 min":"20–60 分鐘","> 1 hour":"超過 1 小時",
+  "Set a default initial risk (in points) in":"在交易內填止蝕價，或在",", or enter the initial risk on each trade.":"設定預設風險。",
+  "Your setups and their rules. Edit anything in place — changes save automatically. Stats are all time.":"你的 setup 及規則。可以直接修改，會自動儲存。統計包括全部日期。","+ New setup":"＋ 新增 setup","No setups yet":"未有 setup","+ Create your first setup":"＋ 建立第一個 setup","Add example setups":"加入示範 setup","Create a setup for each pattern you trade, then write the rules a trade must meet to qualify.":"為每種形態建立一個 setup，再寫下必須符合的規則。",
+  "Edit":"修改","Duplicate":"複製","Delete":"刪除","No description":"沒有描述","/trade":"／筆","RULES":"規則","Rules":"規則","Move up":"上移","Move down":"下移","Remove rule":"移除規則","No rules yet.":"未有規則。","Add a rule and press Enter":"輸入規則後按 Enter","View trades":"查看交易","Click again to delete":"再按一次確認刪除","Setup deleted":"已刪除 setup","Setup duplicated":"已複製 setup",
+  "New setup":"新增 setup","Edit setup":"修改 setup","Setup name":"Setup 名稱","Description":"描述","e.g. Double Bottom — Range":"例如：Base Breakout","What is this setup and when does it apply?":"這是甚麼 setup？甚麼時候適用？","Create setup":"建立 setup","Delete setup":"刪除 setup","Save":"儲存","Cancel":"取消","Add":"加入","+ Add rule":"＋ 加規則",
+  "Clean-day streak":"連續守紀律日數","days with no broken rules":"日沒有違反規則","Net P&L — followed plan":"跟從計劃的淨盈虧","Net P&L — broke plan":"違反計劃的淨盈虧","Not reviewed yet":"未覆盤","Review them":"去覆盤","Discipline heatmap — last 26 weeks":"紀律熱圖（最近 26 週）","All trades followed plan":"全部跟從計劃","Mostly followed":"大部分跟從","Mostly broke plan":"大部分違反","Traded, not reviewed":"有交易，未覆盤","No trades":"沒有交易","Cumulative P&L: followed plan vs all trades":"累計盈虧：跟從計劃與全部交易","Only trades where I followed my plan":"只計跟從計劃的交易","All trades":"全部交易",
+  "Commissions & risk by instrument":"各股票的佣金及風險","Every symbol you import gets its own row.":"每隻匯入過的股票有自己一行。","is round-turn, per contract (futures) or per share (stocks), and is only used when your export has no commission column.":"是來回佣金（每股），只在匯出檔沒有佣金欄時使用。","Default risk":"預設風險","is in points, or price per share for stocks, and is used for R when a trade has no stop entered.":"是每股風險金額，只在交易沒有填止蝕價時用來計 R。","is what a 1-point move is worth for one contract; it's 1 for stocks.":"是價格每變動 1 的價值，股票是 1。","Swipe the table sideways to see all columns.":"左右滑動表格可看到全部欄。","Instrument":"股票","Fallback default risk":"其他股票的預設風險","none":"沒有","⚠ Set $ per point":"⚠ 請設定每點價值",
+  "Currency":"貨幣","Changes the symbol shown on every P&L number. It doesn't convert anything, so pick the currency your account and exports are in.":"只改變盈虧數字前的貨幣符號，不會換算。請選帳戶所用的貨幣。","Account currency":"帳戶貨幣","Other (custom symbol)":"其他（自訂符號）","e.g. kr":"例如 kr","Mistake tags":"錯誤標籤","Emotion tags":"情緒標籤","One per line":"每行一個","Your data":"你的資料","Export backup (JSON)":"匯出備份（JSON）","Restore backup":"還原備份","Export trades (CSV)":"匯出交易（CSV）","Type DELETE to wipe all data":"輸入 DELETE 才可刪除全部資料","Delete all data":"刪除全部資料","Type DELETE first":"請先輸入 DELETE","All trade data deleted":"已刪除全部交易資料","Saved":"已儲存","Saving…":"儲存中…",
+  "Use it like an app":"像 app 一樣使用","Install":"安裝","Install app":"安裝 app","in the address bar.":"。","On a phone, open this page and add it to your Home Screen so the journal opens like an app and your browser never clears your data. In Chrome or Edge on a computer, you can also use":"在手機打開此頁，加到主畫面，就可以像 app 一樣使用。電腦的 Chrome 或 Edge 可按網址列的","Made by":"原作者：","Install the journal as an app. It gets its own icon and opens in its own window.":"可以安裝成 app，有自己的圖示和視窗。","✓ You're using the journal from your Home Screen. Your data is kept until you remove the app.":"✓ 你正從主畫面使用。移除 app 前，資料會一直保留。",
+  "Add it to your Home Screen. It opens like an app, and your browser won't clear your data.":"加到主畫面，就可以像 app 一樣打開，瀏覽器也不會清走資料。","Keep your journal safe":"保護你的紀錄","Your trades are in. Keep them safe.":"交易已匯入，記得保護好資料。","Not now":"稍後","Show me":"教我做","Got it":"明白","Add to Home Screen":"加入主畫面","Add to Home screen":"加入主畫面","Share":"分享","Tap":"按",", then":"，再按","Scroll down and tap":"向下捲動，按","at the bottom of the screen (tap ••• first if you don't see it).":"（在畫面底部；見不到就先按 •••）。","in the address bar.":"（在網址列）。","Open the journal from the new icon from now on.":"以後從新圖示打開。","Open your browser menu":"打開瀏覽器選單","or":"或",
+  "Trade details":"交易詳情","Previous trade":"上一筆","Next trade":"下一筆","Close":"關閉","R-multiple":"R 倍數","Avg entry":"平均入場價","Avg exit":"平均出場價","— Select setup —":"— 選擇 setup —","Setup rules met":"符合的 setup 規則","Followed my plan?":"有跟從計劃嗎？","Yes":"有","No":"沒有","Emotion at entry":"入場情緒","Notes":"筆記","Why did I take it? What did I see on the chart? What would I do differently?":"為甚麼入場？在圖上看到甚麼？下次會怎樣做？","Chart screenshot":"圖表截圖","Trade chart screenshot":"交易圖表截圖","Loading…":"載入中…","Paste (Ctrl/Cmd+V), drop, or click to upload a chart screenshot":"貼上（Ctrl／Cmd+V）、拖放或按一下上載圖表截圖","Click to replace":"按一下更換","Remove":"移除","Executions":"成交紀錄","Time":"時間","Price":"價格","Order #":"訂單編號","Delete trade":"刪除交易","Click again to delete this trade":"再按一次確認刪除這筆交易","Trade deleted":"已刪除交易",
+  "Off-plan setup":"不屬於任何 setup","Early entry":"太早入場","Chased entry":"追高入場","Moved stop":"移動止蝕","Cut winner early":"太早止賺","Held loser too long":"止蝕太遲","Oversized":"倉位過大","Revenge trade":"報復交易","Overtrading":"過度交易","Traded against trend":"逆勢交易","No double top/bottom (off-plan)":"不屬於任何 setup",
+  "Calm":"冷靜","Confident":"有信心","Hesitant":"猶豫","FOMO":"怕錯過（FOMO）","Fearful":"恐懼","Frustrated":"沮喪","Bored":"無聊","Greedy":"貪心",
+  "Newest":"最新","Oldest":"最舊","+ Add images":"＋ 加入圖片","Drop screenshots here":"把截圖拖到這裡","No images yet":"未有圖片","Uploading…":"上載中…","Image viewer":"圖片檢視","Image unavailable":"無法顯示圖片","Drop to add images":"放開以加入圖片","Move to…":"移到…","Move to folder":"移到資料夾","Previous":"上一張","Next":"下一張","Note":"筆記","Add a note — setup, what made it A+, what you saw at entry…":"寫筆記：setup、為甚麼是 A+、入場時看到甚麼…","Image deleted":"已刪除圖片","Drop image files (PNG or JPG)":"請拖放圖片檔（PNG 或 JPG）",
+  "Drop in screenshots of your best winning trades — your A+ examples to study before the open.":"放入最好的贏錢交易截圖，開市前可以重溫 A+ 例子。","Drop in footprint chart screenshots marking exactly where you entered on winning trades.":"放入贏錢交易的入場位置截圖。","Drop in footprint chart screenshots of entries that lost — so you can learn what a bad entry looks like and skip it next time.":"放入輸錢交易的入場位置截圖，下次避開類似入場。","Drop in screenshots of your losing trades — review them to spot the patterns behind your losses.":"放入輸錢交易的截圖，找出虧損背後的共通點。",
+  "Screenshot":"截圖","Capturing…":"截圖中…","Copy image":"複製圖片","Save PNG":"儲存 PNG","Copied — paste it anywhere":"已複製，可以貼到任何地方","Copying isn't allowed here — use Save PNG":"這裡不能複製，請用「儲存 PNG」","Couldn't capture this page":"無法截圖","Screenshot tool didn't load":"截圖工具未能載入",
+  "Import a CSV file":"匯入 CSV 檔","Add trade manually":"手動新增交易","How to import your trades":"怎樣匯入交易","Drop CSV files here":"把 CSV 檔拖到這裡","or click to choose files":"或按一下選檔","Or paste the CSV text":"或貼上 CSV 文字","Paste exported CSV here":"在這裡貼上 CSV","Read pasted text":"讀取貼上的文字","Account name (optional)":"帳戶名稱（可不填）","Use the account from the file":"使用檔案內的帳戶","Trade date (file has times only)":"交易日期（檔案只有時間）",
+  "Executions found":"找到的成交","New":"新增","Already imported":"已匯入過","Dates":"日期","Read as":"讀取方式：","one trade per row":"每行一筆交易","one fill per row":"每行一筆成交","Adjust columns":"調整欄位","This file has times but no dates. Pick the trade date above, then import.":"檔案只有時間，沒有日期。請先在上面選交易日期。","Saved for next time — files with the same columns will import automatically.":"已記住，下次相同格式會自動匯入。","File is empty":"檔案是空的",
+  "What does each row in this file hold?":"檔案每行代表甚麼？","One complete trade (entry + exit)":"一筆完整交易（入場＋出場）","One fill / order":"一筆成交／訂單","Use these columns":"使用這些欄位","— not in file —":"— 檔案沒有 —","No Buy/Sell column? A quantity that's negative for sells works too.":"沒有買賣欄？賣出數量是負數也可以。","Use either entry/exit price and time, or buy/sell price and time. Without a Long/Short column, a P&L column lets the journal work out the direction.":"用入場／出場價及時間，或買入／賣出價及時間。沒有做多／做空欄時，可用盈虧欄推算方向。","Pick symbol, entry & exit prices, and at least one time column":"請選代碼、入場價、出場價和最少一個時間欄","Pick price, symbol, time, and Buy/Sell or quantity":"請選價格、代碼、時間，以及買賣方向或數量",
+  "Entry time":"入場時間","Exit time":"出場時間","Entry price":"入場價","Exit price":"出場價","Buy price":"買入價","Sell price":"賣出價","Buy time":"買入時間","Sell time":"賣出時間","Quantity":"數量","Buy / Sell":"買／賣","Buy/Sell":"買／賣","Long / Short":"做多／做空","Long/Short":"做多／做空","P&L":"盈虧","Order number":"訂單編號","Fees":"費用","Trade date":"交易日期","Commission / fees":"佣金／費用",
+  "Total commission (optional)":"總佣金（可不填）","Add trade":"新增交易","uses Settings if blank":"留空會用設定值","Fill in symbol, contracts, times and prices":"請填代碼、數量、時間和價格","Exit time is before entry time":"出場時間早於入場時間","No image on your clipboard. Snip or copy a screenshot first.":"剪貼簿沒有圖片，請先截圖或複製。","Couldn't read the clipboard. Click the box once, then press Ctrl+V (Cmd+V on Mac).":"無法讀取剪貼簿。請先按一下方格，再按 Ctrl+V（Mac 用 Cmd+V）。",
+  "Not a journal backup":"這不是本網站的備份檔","Preparing backup…":"準備備份中…","Sample data loaded — remove it anytime from the banner":"已載入示範資料，可隨時在頁頂移除","Sample data removed":"已移除示範資料","Needs an id (or symbol + entry_time) column and a setup column":"需要 id（或 symbol + entry_time）欄和 setup 欄","Copy":"複製","Copied":"已複製","Drop the file here.":"把檔案拖到這裡。"
+};
+const MOOD_ZH = m => ZH[m] || m;
+const ZH_RX = [
+  [/^(\d+) trades?$/, "$1 筆"], [/^(\d+) days?$/, "$1 日"], [/^(\d+) images?$/, "$1 張圖"], [/^(\d+) trading days$/, "$1 個交易日"], [/^Week (\d+)$/, "第 $1 週"],
+  [/^· (\d+) trades?$/, "· $1 筆"], [/^(\d+) trades? · (\d+)%$/, "$1 筆 · $2%"], [/^Expectancy (.+)$/, "期望值 $1"], [/^Avg ([+-].+R)$/, "平均 $1"], [/^Avg (\S+R|—) \/ trade(?: · (\d+) without risk)?$/, (m, a, b) => `平均 ${a}／筆` + (b ? `，${b} 筆未填止蝕價` : "")],
+  [/^Gross (.+) · Fees (.+)$/, "毛盈虧 $1 · 費用 $2"], [/^Net P&L (.*\d)$/, "淨盈虧 $1"], [/^(\d+) trades? without risk left out\.$/, "$1 筆未填止蝕價，沒有計入。"],
+  [/^(\d+) trades? this month (?:has|have) no initial risk set, so (?:it's|they're) left out of the R totals\.$/, "本月有 $1 筆未填止蝕價，沒有計入 R。"], [/^(\d+) trades? without a risk value (?:isn't|aren't) counted in R\.$/, "$1 筆未填止蝕價，沒有計入 R。"],
+  [/^Open (\d{4}-\d\d-\d\d) in the journal$/, "打開 $1 的日誌"], [/^Mood: (.+)$/, (m, a) => "心情：" + MOOD_ZH(a)], [/^Import OneNote setups \((\d+)\)$/, "匯入 OneNote setup（$1）"], [/^(\d+) of (\d+) reviewed trades$/, "已覆盤 $2 筆，其中 $1 筆跟從計劃"], [/^(.+) \/ trade · (.+) win$/, "每筆 $1 · 勝率 $2"],
+  [/^(\d{4}-\d\d-\d\d): no trades$/, "$1：沒有交易"], [/^(\d{4}-\d\d-\d\d): (\d+) trades, not reviewed$/, "$1：$2 筆，未覆盤"], [/^(\d{4}-\d\d-\d\d): followed plan on (\d+)\/(\d+) reviewed trades$/, "$1：已覆盤 $3 筆，$2 筆跟從計劃"],
+  [/^By entry time — (.+?)(?:-min|-hour) windows \(platform time\)$/, (m, a) => `按入場時間（每 ${a === "1" ? "1 小時" : a + " 分鐘"}，美東時間）`], [/^Commission (\S+)$/, "佣金 $1"], [/^Fallback commission (\S+)$/, "其他股票的佣金 $1"], [/^(\S{1,4}) per point$/, "每點價值 $1"],
+  [/^(\d+) executions? · (\d+) trades? · (\d+) days?$/, "$1 次成交 · $2 筆交易 · $3 日"], [/^Your journal syncs to your cloud account \((.+)\), so it's there on any computer where you log in\.\s*(\d+) executions · (\d+) trades · (\d+) days$/s, "紀錄會同步到你的雲端帳戶（$1），在任何電腦登入都看得到。$2 次成交 · $3 筆交易 · $4 日"],
+  [/^Your journal is saved privately in this browser.*?(\d+) executions · (\d+) trades · (\d+) days$/s, "紀錄儲存在這個瀏覽器。請定期匯出備份（包括截圖）。$1 次成交 · $2 筆交易 · $3 日"], [/^Storage isn't available here.*?(\d+) executions · (\d+) trades · (\d+) days$/s, "這裡不能儲存資料，關閉頁面後會消失，請先匯出備份。$1 次成交 · $2 筆交易 · $3 日"],
+  [/^Rule (\d+)$/, "規則 $1"], [/^Open image (\d+)$/, "打開圖片 $1"], [/^Delete & untag (\d+) trades?\?$/, "確認刪除？會取消 $1 筆交易的標記"], [/^Import (\d+) executions?$/, "匯入 $1 筆成交"], [/^Imported (\d+) trades?$/, "已匯入 $1 筆交易"], [/^Tagged (\d+) trades?(?: · (\d+) already tagged, left unchanged)?$/, (m, a, b) => `已標記 ${a} 筆` + (b ? `，${b} 筆原本已有標記，沒有改動` : "")],
+  [/^Couldn't import tags: (.+)$/s, (m, a) => "匯入標籤失敗：" + (ZH[a] || a)], [/^(\d+) OneNote setups added$/, "已加入 $1 個 OneNote setup"], [/^Restored (\d+) days(?: and (\d+) images)?$/, (m, a, b) => `已還原 ${a} 日` + (b ? `和 ${b} 張圖` : "")], [/^New instruments?:$/, "新股票："],
+  [/^\. P&L uses \$1 per point until.*$/, "。股票毋須另外設定。"], [/^(\d+) position\(s\) are still open in this file.*$/, "檔案內有 $1 個持倉未平倉，下次匯入包括出場的日子就會自動平倉。"], [/^(\d+) row\(s\) skipped.*$/, "略過 $1 行（已取消、未成交或不是交易）。"],
+  [/^(Screenshots of your winning trades|Footprint chart screenshots of your winning entries|Screenshots of your losing trades|Footprint chart screenshots of your losing entries)\. (\d+) images?\.$/, (m, a, b) => ({ S: /winning/.test(a) ? "贏錢交易的截圖" : "輸錢交易的截圖", F: /winning/.test(a) ? "贏錢交易的入場截圖" : "輸錢交易的入場截圖" })[a[0]] + `，共 ${b} 張。`],
+  [/^or click to choose · or paste with Ctrl\/Cmd\+V · you can also drop files onto “(.+)” in the sidebar$/, (m, a) => `或按一下選檔、用 Ctrl／Cmd+V 貼上，也可以拖到側欄的「${ZH[a] || a}」`], [/^(.+) — drop images here$/, (m, a) => `${ZH[a] || a}（可把圖片拖到這裡）`], [/^Moved to (.+)$/, (m, a) => "已移到「" + (ZH[a] || a) + "」"], [/^Added (\d+) images? to (.+)$/, (m, a, b) => `已加入 ${a} 張圖到「${ZH[b] || b}」`], [/^Added (\d+) pre-market screenshots?$/, "已加入 $1 張盤前截圖"], [/^Added (\d+) of (\d+) — (.+)$/, "已加入 $1／$2：$3"],
+  [/^Pre-market · (.+)$/, "盤前 · $1"], [/^(\d+×\d+)px · right-click the preview to save it another way$/, "$1 像素 · 也可在預覽圖按右鍵儲存"], [/^Add pre-market screenshot for (.+)$/, "加入 $1 的盤前截圖"], [/^(\d+) wins, (\d+) breakeven, (\d+) losses$/, "$1 賺、$2 打和、$3 蝕"], [/^Column (\d+)(.*)$/, "第 $1 欄$2"],
+  [/^(\d+) trades? (?:has|have) no long\/short column.*$/, "$1 筆交易沒有做多／做空欄，已當作做多。可用「調整欄位」選擇。"], [/^(.+?)( [↑↓])$/, (m, a, b) => (ZH[a] ? ZH[a] : a) + b], [/^(.+) \*$/, (m, a) => (ZH[a] || a) + " *"]
+];
+const zhT = s => {
+  if (typeof s !== "string" || !/[A-Za-z]/.test(s)) return s;
+  const k = s.trim().replace(/\s+/g, " "); if (!k) return s;
+  let o = Object.prototype.hasOwnProperty.call(ZH, k) ? ZH[k] : null;
+  if (o === null) for (const [rx, to] of ZH_RX) if (rx.test(k)) { o = k.replace(rx, to); break; }
+  return o === null || o === k ? s : s.match(/^\s*/)[0] + o + s.match(/\s*$/)[0];
+};
+(function () {
+  const ATTR = ["title", "placeholder", "aria-label", "alt"], SKIP = "script,style,textarea,[data-raw]";
+  const attrs = el => { for (const a of ATTR) { const v = el.getAttribute(a); if (v) { const n = zhT(v); if (n !== v) el.setAttribute(a, n); } } };
+  const text = n => { if (n.parentElement && !n.parentElement.closest(SKIP)) { const v = n.nodeValue, x = zhT(v); if (x !== v) n.nodeValue = x; } };
+  const walk = root => {
+    if (root.nodeType === 3) { text(root); return; } if (root.nodeType !== 1) return;
+    attrs(root); root.querySelectorAll("[title],[placeholder],[aria-label],[alt]").forEach(attrs);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) text(n);
+  };
+  document.documentElement.lang = "zh-Hant";
+  document.addEventListener("DOMContentLoaded", () => { walk(document.body); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(walk))).observe(document.body, { childList: true, subtree: true }); });
+})();
+
 /* ---------- Formatting ---------- */
 const CURRENCIES = {
-  USD: { sym: "$", name: "US dollar" }, EUR: { sym: "€", name: "Euro" }, GBP: { sym: "£", name: "British pound" },
-  CAD: { sym: "C$", name: "Canadian dollar" }, AUD: { sym: "A$", name: "Australian dollar" }, NZD: { sym: "NZ$", name: "New Zealand dollar" },
-  CHF: { sym: "CHF ", name: "Swiss franc" }, JPY: { sym: "¥", name: "Japanese yen", dec: 0 }, INR: { sym: "₹", name: "Indian rupee" },
-  SGD: { sym: "S$", name: "Singapore dollar" }, HKD: { sym: "HK$", name: "Hong Kong dollar" }, ZAR: { sym: "ZAR ", name: "South African rand" },
-  BRL: { sym: "R$", name: "Brazilian real" }, MXN: { sym: "MX$", name: "Mexican peso" }, SEK: { sym: "SEK ", name: "Swedish krona" },
-  PLN: { sym: "zł ", name: "Polish złoty" }, AED: { sym: "AED ", name: "UAE dirham" }
+  USD: { sym: "$", name: "美元" }, EUR: { sym: "€", name: "歐元" }, GBP: { sym: "£", name: "英鎊" },
+  CAD: { sym: "C$", name: "加元" }, AUD: { sym: "A$", name: "澳元" }, NZD: { sym: "NZ$", name: "紐西蘭元" },
+  CHF: { sym: "CHF ", name: "瑞士法郎" }, JPY: { sym: "¥", name: "日圓", dec: 0 }, INR: { sym: "₹", name: "印度盧比" },
+  SGD: { sym: "S$", name: "新加坡元" }, HKD: { sym: "HK$", name: "港元" }, ZAR: { sym: "ZAR ", name: "南非蘭特" },
+  BRL: { sym: "R$", name: "巴西雷亞爾" }, MXN: { sym: "MX$", name: "墨西哥披索" }, SEK: { sym: "SEK ", name: "瑞典克朗" },
+  PLN: { sym: "zł ", name: "波蘭茲羅提" }, AED: { sym: "AED ", name: "阿聯酋迪拉姆" }
 };
 function curInfo() { const st = Store.state.settings || {}; if (st.currency === "CUSTOM") return { sym: st.currencySym || "$", dec: 2 }; return CURRENCIES[st.currency] || CURRENCIES.USD; }
 const curSym = () => curInfo().sym;
@@ -1106,14 +1214,13 @@ const fmtNum = (v, d = 2) => (v === null || v === undefined || isNaN(v)) ? "—"
 const fmtPts = v => (v >= 0 ? "+" : "") + (+v).toFixed(2);
 const fmtR = v => v === null || v === undefined ? "—" : (v >= 0 ? "+" : "") + v.toFixed(2) + "R";
 const plClass = v => v > 0 ? "win" : v < 0 ? "loss" : "";
-const fmtDur = s => { s = Math.round(s); if (s < 60) return s + "s"; if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s"; return Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m"; };
+const fmtDur = s => { s = Math.round(s); if (s < 60) return s + " 秒"; if (s < 3600) return Math.floor(s / 60) + " 分 " + (s % 60) + " 秒"; if (s >= 86400) return Math.floor(s / 86400) + " 日 " + Math.floor((s % 86400) / 3600) + " 小時"; return Math.floor(s / 3600) + " 小時 " + Math.floor((s % 3600) / 60) + " 分"; };
 const timeOf = t => t ? t.slice(11, 19) : "—";
-const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DOW = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 const parseD = d => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd); };
 const isoD = dt => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
-const fmtDate = d => { const dt = parseD(d); return DOW[dt.getDay()] + ", " + MONTHS[dt.getMonth()].slice(0, 3) + " " + dt.getDate() + ", " + dt.getFullYear(); };
-const fmtDateShort = d => { const dt = parseD(d); return MONTHS[dt.getMonth()].slice(0, 3) + " " + dt.getDate() + ", " + String(dt.getFullYear()).slice(2); };
+const fmtDate = d => { const dt = parseD(d); return `${dt.getFullYear()}年${dt.getMonth() + 1}月${dt.getDate()}日（${DOW[dt.getDay()]}）`; };
+const fmtDateShort = d => d.slice(0, 10).replace(/-/g, "/");
 
 /* ---------- Trade grades ---------- */
 const GRADES = ["A+", "A", "A-", "B+", "B", "B-"];
@@ -1163,6 +1270,12 @@ function filtered(opts = {}) {
     (f.symbol === "all" || t.root === f.symbol) &&
     (f.setup === "all" || (f.setup === "__none" ? !t.ann.setup : t.ann.setup === f.setup)));
 }
+/* 沒有交易使用的示範 setup 不顯示（不會刪除） */
+const EX_SETUPS = new Set(["ex-vwap", "ex-range", "ex-orb", "db-range", "dt-range", "db-trend", "dt-trend"]);
+function visSetups(keep) {
+  const all = settings().setups, used = new Set(Object.values(App.annMap).map(a => a && a.setup));
+  const v = all.filter(s => !EX_SETUPS.has(s.id) || used.has(s.id) || s.id === keep); return v.length ? v : all;
+}
 const setupName = id => { const s = settings().setups.find(x => x.id === id); return s ? s.name : ""; };
 
 /* ---------- Charts ---------- */
@@ -1171,6 +1284,7 @@ function destroyCharts() { for (const k in charts) { try { charts[k].destroy(); 
 function mkChart(id, cfg) {
   const el = document.getElementById(id); if (!el || typeof Chart === "undefined") return;
   if (charts[id]) charts[id].destroy();
+  const cd = cfg.data; if (cd.labels) cd.labels = cd.labels.map(zhT); (cd.datasets || []).forEach(d => { if (d.label) d.label = zhT(d.label); });
   charts[id] = new Chart(el, cfg);
 }
 function chartBase() {
@@ -1205,7 +1319,7 @@ function cumulativeChart(id, trades, byDay = true, useR = false) {
       segment: { borderColor: c => (c.p1.parsed.y >= 0 ? g : r) }, pointBackgroundColor: c => (c.parsed && c.parsed.y >= 0 ? g : r), borderColor: g,
       fill: { target: "origin", above: g + "26", below: r + "26" } }] },
     options: { interaction: { mode: "index", intersect: false }, scales: { y: useR ? rAxis : moneyAxis, x: catAxis },
-      plugins: { tooltip: { callbacks: { label: c => " Cumulative: " + (useR ? fmtRv(c.parsed.y) : fmt$(c.parsed.y)) } } } }
+      plugins: { tooltip: { callbacks: { label: c => " 累計：" + (useR ? fmtRv(c.parsed.y) : fmt$(c.parsed.y)) } } } }
   });
 }
 function barsChart(id, labels, values, label = "Net P&L", fmtFn = fmt$) {
@@ -1214,7 +1328,7 @@ function barsChart(id, labels, values, label = "Net P&L", fmtFn = fmt$) {
     type: "bar",
     data: { labels, datasets: [{ data: values, backgroundColor: values.map(v => v >= 0 ? g : r), borderRadius: 4, borderSkipped: false, maxBarThickness: 28 }] },
     options: { scales: { y: { ...moneyAxis, ticks: { callback: v => fmtFn === fmt$ ? fmt$k(v) : (v > 0 ? "+" : "") + (+v).toFixed(1) + "R" } }, x: catAxis },
-      plugins: { tooltip: { callbacks: { label: c => " " + label + ": " + fmtFn(c.parsed.y) } } } }
+      plugins: { tooltip: { callbacks: { label: c => " " + zhT(label) + "：" + fmtFn(c.parsed.y) } } } }
   });
 }
 
@@ -1248,6 +1362,7 @@ function sparkline(trades) {
 
 /* ---------- Layout ---------- */
 const ICONS = {
+  weekly: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l3 3 5-5"/>',
   dashboard: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   journal: '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h6"/>',
   trades: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -1260,7 +1375,7 @@ const ICONS = {
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'
 };
-const PAGES = [["dashboard", "Dashboard"], ["journal", "Daily Journal"], ["trades", "Trade Log"], ["reports", "Reports"], ["playbook", "Playbook"], ["progress", "Progress Tracker"], ["config", "Settings"]];
+const PAGES = [["dashboard", "Dashboard"], ["journal", "Daily Journal"], ["trades", "Trade Log"], ["weekly", "Weekly Review"], ["reports", "Reports"], ["playbook", "Playbook"], ["progress", "Progress Tracker"], ["config", "Settings"]];
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
 
 function renderShell() {
@@ -1278,20 +1393,22 @@ function renderTopbar(title, showFilters = true) {
   const roots = [...new Set(App.trades.map(t => t.root))].sort();
   const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
   $("#topbar").innerHTML = `<button class="mnav-btn" aria-label="Open menu" onclick="mnavOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>${title}</h1>
-    ${showFilters ? `<div class="filters">
+    ${showFilters ? `<div class="filters ${App.fOpen ? "open" : ""}">
       <select class="sel" id="f-range" aria-label="Date range">
         ${[["all", "All time"], ["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["ytd", "Year to date"], ["custom", "Custom range"]].map(([v, l]) => opt(v, l, f.range)).join("")}
       </select>
       ${f.range === "custom" ? `<input type="date" class="inp" id="f-from" value="${f.from}" aria-label="From"><input type="date" class="inp" id="f-to" value="${f.to}" aria-label="To">` : ""}
+      <button class="btn more-btn" id="f-more" aria-expanded="${!!App.fOpen}">${App.fOpen ? "收起篩選" : "篩選"}${["account", "symbol", "setup"].filter(k => f[k] !== "all").length ? `（${["account", "symbol", "setup"].filter(k => f[k] !== "all").length}）` : ""}</button>
       <select class="sel" id="f-account" aria-label="Account">${opt("all", "All accounts", f.account)}${accounts.map(a => opt(a, a, f.account)).join("")}</select>
       <select class="sel" id="f-symbol" aria-label="Symbol">${opt("all", "All symbols", f.symbol)}${roots.map(a => opt(a, a, f.symbol)).join("")}</select>
-      <select class="sel" id="f-setup" aria-label="Setup">${opt("all", "All setups", f.setup)}${s.setups.map(x => opt(x.id, x.name, f.setup)).join("")}${opt("__none", "No setup tagged", f.setup)}</select>
+      <select class="sel" id="f-setup" aria-label="Setup">${opt("all", "All setups", f.setup)}${visSetups(f.setup).map(x => opt(x.id, x.name, f.setup)).join("")}${opt("__none", "No setup tagged", f.setup)}</select>
     </div>` : ""}
     <button class="icon-btn" id="snap-btn" title="Screenshot this page (without the side menu)" aria-label="Screenshot this page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
     <button class="icon-btn" id="theme-btn" title="Toggle dark mode" aria-label="Toggle dark mode">${s.theme === "dark" ? "☀" : "☾"}</button>`;
   const bind = (id, key) => { const el = $("#" + id); if (el) el.onchange = () => { App.filters[key] = el.value; persistFilters(); render(); }; };
   bind("f-range", "range"); bind("f-from", "from");
   { const r = $("#f-range"); if (r) { const ob = r.onchange; r.onchange = () => { if (r.value === "month" || r.value === "lastmonth") { const d = new Date(); if (r.value === "lastmonth") d.setDate(0); App.calMonth = isoD(d).slice(0, 7); } ob(); }; } } bind("f-to", "to"); bind("f-account", "account"); bind("f-symbol", "symbol"); bind("f-setup", "setup");
+  const fm = $("#f-more"); if (fm) fm.onclick = () => { App.fOpen = !App.fOpen; render(); };
   $("#snap-btn").onclick = snapPage;
   $("#theme-btn").onclick = () => saveSettingsPatch({ theme: settings().theme === "dark" ? "light" : "dark" });
 }
@@ -1311,14 +1428,14 @@ function renderInner() {
   const r = App.route;
   const fold = folderOf(r);
   const title = fold ? fold[1] : (PAGES.find(p => p[0] === r) || PAGES[0])[1];
-  renderTopbar(title, !fold && !["config", "playbook"].includes(r));
+  renderTopbar(title, !fold && !["config", "playbook", "weekly"].includes(r));
   if (fold) { pageFolder($("#content"), fold); return; }
   const banner = hasSample() ? `<div class="banner"><span>You're looking at <b>sample data</b>. Import your own trades whenever you're ready.</span><span class="spacer"></span><button class="btn" onclick="removeSample()">Remove sample data</button></div>` : "";
-  if (!App.trades.length && ["dashboard", "journal", "trades", "reports", "progress"].includes(r)) {
+  if (!App.trades.length && ["dashboard", "journal", "trades", "weekly", "reports", "progress"].includes(r)) {
     c.innerHTML = banner + `<div class="card empty"><h2>Import your first trades</h2><p>Export your trade history from your trading platform as a CSV — Rithmic, NinjaTrader, Tradovate, TopstepX, thinkorswim and most others work — and drop it in. Your dashboard, calendar and reports build themselves from there.</p><div class="row" style="justify-content:center"><button class="btn primary" onclick="openImport()">Import trades</button><button class="btn" onclick="loadSample()">Explore with sample data</button></div><p class="small muted" style="margin-top:14px">Everything you add is stored privately in this browser. Nothing is uploaded.</p></div>`;
     return;
   }
-  const pages = { dashboard: pageDashboard, journal: pageJournal, trades: pageTrades, reports: pageReports, playbook: pagePlaybook, progress: pageProgress, config: pageConfig };
+  const pages = { dashboard: pageDashboard, journal: pageJournal, trades: pageTrades, weekly: pageWeekly, reports: pageReports, playbook: pagePlaybook, progress: pageProgress, config: pageConfig };
   (pages[r] || pageDashboard)(c, banner);
 }
 
@@ -1384,7 +1501,7 @@ function calMonthTotal(trades) {
 function calendarHead(trades) {
   if (!App.calMonth) { const last = App.trades.length ? App.trades[App.trades.length - 1].date : isoD(new Date()); App.calMonth = last.slice(0, 7); }
   const [y, m] = App.calMonth.split("-").map(Number), u = calUnit();
-  return `<div class="cal-hwrap"><div class="cal-head"><button class="icon-btn" data-cal="-1" aria-label="Previous month">‹</button><span class="m">${MONTHS[m - 1]} ${y}</span><button class="icon-btn" data-cal="1" aria-label="Next month">›</button></div>${calMonthTotal(trades)}</div>
+  return `<div class="cal-hwrap"><div class="cal-head"><button class="icon-btn" data-cal="-1" aria-label="Previous month">‹</button><span class="m">${y}年${m}月</span><button class="icon-btn" data-cal="1" aria-label="Next month">›</button></div>${calMonthTotal(trades)}</div>
     <div class="row" style="gap:6px"><div class="seg" role="group" aria-label="Show calendar in"><button data-unit="$" class="${u === "$" ? "on" : ""}" title="Show money">${esc(curLabel())}</button><button data-unit="R" class="${u === "R" ? "on" : ""}" title="Show R-multiples">R</button></div><button class="btn ghost small" data-cal="0">This month</button></div>`;
 }
 function calendar(trades) {
@@ -1435,7 +1552,7 @@ const COLS = {
   date: ["Date", t => fmtDateShort(t.date), "date"],
   time: ["Open", t => timeOf(t.entryTime), "entryTime"],
   symbol: ["Symbol", t => esc(t.symbol), "symbol"],
-  side: ["Side", t => `<span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.side.toUpperCase()}</span>`, "dir"],
+  side: ["Side", t => `<span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.dir > 0 ? "做多" : "做空"}</span>`, "dir"],
   qty: ["Qty", t => t.qty, "qty", "r"],
   entry: ["Entry", t => fmtNum(t.entry), "entry", "r"],
   exit: ["Exit", t => t.exit !== null ? fmtNum(t.exit) : "open", "exit", "r"],
@@ -1571,6 +1688,8 @@ function pageTrades(c, banner) {
   if (lf === "untagged") trades = trades.filter(t => !t.ann.setup || t.ann.followed === undefined || t.ann.followed === null);
   if (lf === "broken") trades = trades.filter(t => t.ann.followed === false);
   const nReview = filtered().filter(t => AutoReview.pending(t)).length;
+  const noStop = t => !(+t.ann.stop > 0) && !(+t.ann.risk > 0), nStop = filtered().filter(noStop).length;
+  if (lf === "nostop") trades = trades.filter(noStop);
   if (lf === "review") trades = trades.filter(t => AutoReview.pending(t));
   const { key, dir } = App.sort;
   trades = trades.slice().sort((a, b) => { const x = a[key], y = b[key]; return (x === y ? 0 : x === null ? 1 : y === null ? -1 : x < y ? -1 : 1) * dir; });
@@ -1581,11 +1700,12 @@ function pageTrades(c, banner) {
     <div class="card kpi"><div><div class="lbl">Win %</div><div class="val">${fmtPct(s.winRate)}</div></div></div>
     <div class="card kpi"><div><div class="lbl">Profit factor</div><div class="val">${fmtNum(s.pf)}</div></div></div>
     <div class="card kpi"><div><div class="lbl">Avg R</div><div class="val">${fmtR(s.avgR)}</div></div></div></div>
-  <div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"], ["review", `待複核 (${nReview})`]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
-    <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn" id="au-rv" title="一筆接一筆處理自動建議">快速複核 (${nReview})</button><button class="btn ghost" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn" id="csv-btn">Export CSV</button></span></div>
+  <div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"], ["nostop", `未填止蝕價 (${nStop})`], ["review", `待複核 (${nReview})`]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    <span class="row log-act" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn" id="au-rv" title="一筆接一筆處理自動建議">快速複核 (${nReview})</button><button class="btn more-btn" id="lg-more" aria-expanded="false">更多</button><button class="btn ghost lg-x" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn lg-x" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn lg-x" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn lg-x" id="csv-btn">Export CSV</button></span></div>
     <div class="card-b tbl-wrap">${tradeTable(trades, ["date", "time", "symbol", "side", "qty", "entry", "exit", "points", "r", "net", "dur", "setup", "mistakes", "grade", "plan"], true)}</div></div>`;
   $$("#lf button", c).forEach(b => b.onclick = () => { App.logFilter = b.dataset.v; render(); });
   $$("[data-sort]", c).forEach(th => th.onclick = () => { const k = th.dataset.sort; App.sort = { key: k, dir: App.sort.key === k ? -App.sort.dir : -1 }; render(); });
+  $("#lg-more", c).onclick = e => { const o = e.target.closest(".log-act").classList.toggle("open"); e.target.textContent = o ? "收起" : "更多"; e.target.setAttribute("aria-expanded", o); };
   $("#csv-btn", c).onclick = () => exportTradesCSV(trades);
   $("#au-run", c).onclick = () => AutoReview.run();
   $("#au-run", c).oncontextmenu = e => { e.preventDefault(); if (confirm("重新分析全部交易？（已接受的標記不會被改動）")) AutoReview.run({ force: true }); };
@@ -1594,6 +1714,45 @@ function pageTrades(c, banner) {
   $("#au-exp", c).onclick = () => AutoReview.exportReview(filtered());
   $("#tag-file", c).onchange = e => { const f = e.target.files[0]; if (f) f.text().then(importSetupTags).catch(err => UI.toast("Couldn't import tags: " + err.message)); e.target.value = ""; };
   bindTradeRows(c, trades.map(t => t.id));
+}
+
+/* ---------- 每週覆盤 ---------- */
+const addD = (d, n) => { const x = parseD(d); x.setDate(x.getDate() + n); return isoD(x); };
+const weekOf = d => addD(d, -((parseD(d).getDay() + 6) % 7));
+function pageWeekly(c, banner) {
+  const dates = App.trades.map(t => t.date).sort(), first = weekOf(dates[0]), last = weekOf(dates[dates.length - 1]), now = weekOf(isoD(new Date())), maxW = now > last ? now : last;
+  const w = App.week = App.week && App.week >= first && App.week <= maxW ? App.week : last, end = addD(w, 6), prevW = addD(w, -7);
+  const inW = k => App.trades.filter(t => weekOf(t.date) === k), ts = inW(w), closed = ts.filter(t => !t.open), s = Core.stats(ts), p = Core.stats(inW(prevW));
+  // 未複核的交易，暫時用自動建議
+  const pend = ts.filter(t => AutoReview.pending(t)), isP = new Set(pend.map(t => t.id));
+  const suOf = t => t.ann.setup || (isP.has(t.id) ? t.ann.auto.setup : null) || "", miOf = t => [...new Set([...(t.ann.mistakes || []), ...(isP.has(t.id) ? (t.ann.auto.mistakes || []).filter(m => !(m.id === "offplan" && t.ann.setup)).map(m => m.label) : [])])];
+  const nameOf = id => id ? setupName(id) || (ONENOTE_SETUPS.find(x => x.id === id) || { name: id }).name : "沒有 setup";
+  const group = fn => { const g = {}; closed.forEach(t => fn(t).forEach(k => (g[k] = g[k] || []).push(t))); return Object.entries(g).map(([k, x]) => ({ k, s: Core.stats(x) })); };
+  const bySetup = group(t => [suOf(t)]).sort((a, b) => b.s.net - a.s.net), byMis = group(miOf).sort((a, b) => a.s.net - b.s.net);
+  const sorted = closed.slice().sort((a, b) => b.net - a.net), best = sorted.filter(t => t.net > 0).slice(0, 3), worst = sorted.filter(t => t.net < 0).reverse().slice(0, 3);
+  const diff = (a, b, f) => !p.count || a === null || b === null || !isFinite(a) || !isFinite(b) ? "上週沒有可比較的數字" : `上週 ${f(b)}`;
+  const kpi = (l, v, sub, cls = "") => `<div class="card kpi"><div><div class="lbl">${l}</div><div class="val ${cls}">${v}</div><div class="sub">${sub}</div></div></div>`;
+  const note = k => Store.state.notes["week-" + k] || {}, n = note(w), pn = note(prevW);
+  const tbl = (head, rows) => `<table class="tbl"><thead><tr><th>${head}</th><th class="r">筆數</th><th class="r">勝率</th><th class="r">淨盈虧</th><th class="r">平均 R</th></tr></thead><tbody>${rows.map(([l, x]) => `<tr><td style="white-space:normal">${esc(zhT(l))}</td><td class="r">${x.count}</td><td class="r">${fmtPct(x.winRate)}</td><td class="r"><b class="${plClass(x.net)}">${fmt$(x.net)}</b></td><td class="r">${fmtR(x.avgR)}</td></tr>`).join("")}</tbody></table>`;
+  const card = (h, b, x = "") => `<div class="card"><div class="card-h"><h3>${h}</h3>${x}</div><div class="card-b tbl-wrap">${b}</div></div>`, none = x => `<div class="muted" style="padding:10px 0">${x}</div>`;
+  const noR = s.count - s.rCount, open = ts.length - closed.length;
+  c.innerHTML = banner + `<div class="wk-nav"><button class="icon-btn" id="wk-p" aria-label="上一週" ${w <= first ? "disabled" : ""}>‹</button><b>${fmtDateShort(w)} – ${fmtDateShort(end)}</b><button class="icon-btn" id="wk-n" aria-label="下一週" ${w >= maxW ? "disabled" : ""}>›</button>${w !== last ? `<button class="btn small" id="wk-l">最近有交易的一週</button>` : ""}<span class="spacer"></span><span class="small muted">按入場日期計，週一至週日</span></div>
+    ${pn.next ? `<div><div class="small muted" style="margin-bottom:6px">上週寫下的「下週重點」</div><div class="wk-note" data-raw>${esc(pn.next)}</div></div>` : ""}
+    ${pend.length ? `<div class="banner"><span>這週有 ${pend.length} 筆未複核，下面的 setup 和錯誤暫時用自動建議。</span><span class="spacer"></span><button class="btn small" id="wk-rv">複核這週（${pend.length}）</button></div>` : ""}
+    ${closed.length ? `<div class="grid g-kpi">${kpi("淨盈虧", fmt$(s.net), diff(s.net, p.net, fmt$), plClass(s.net))}${kpi("交易", s.count, (p.count ? `上週 ${p.count}` : "上週沒有交易") + (open ? `，另有 ${open} 筆未平倉` : ""))}${kpi("勝率", fmtPct(s.winRate), diff(s.winRate, p.winRate, fmtPct))}${kpi("獲利因子", fmtNum(s.pf), diff(s.pf, p.pf, fmtNum))}${kpi("平均 R", fmtR(s.avgR), noR ? `${noR} 筆未填止蝕價，未計入` : diff(s.avgR, p.avgR, fmtR), plClass(s.avgR))}</div>
+    <div class="grid g-2">${card("每日淨盈虧", `<div class="chart-box sm"><canvas id="wk-day"></canvas></div>`)}${card("最近 8 週淨盈虧", `<div class="chart-box sm"><canvas id="wk-tr"></canvas></div>`)}
+      ${card("各 setup 表現", tbl("Setup", bySetup.map(x => [nameOf(x.k), x.s])))}
+      ${card("錯誤", byMis.length ? tbl("錯誤", byMis.map(x => [x.k, x.s])) + `<div class="small muted" style="margin-top:8px">一筆交易可以有多個錯誤，所以各行不能相加。</div>` : none("這週沒有標記錯誤"))}
+      ${card("最好的交易", best.length ? tradeTable(best, ["date", "symbol", "side", "r", "net"]) : none("這週沒有賺錢的交易"))}${card("最差的交易", worst.length ? tradeTable(worst, ["date", "symbol", "side", "r", "net"]) : none("這週沒有蝕錢的交易"))}</div>`
+      : `<div class="card empty"><h2>這週沒有已平倉的交易</h2><p>${open ? `有 ${open} 筆未平倉。` : "可以按左箭嘴查看之前的週。"}</p></div>`}
+    ${card("我的總結", `<div class="wk-refl">${[["good", "做得好"], ["fix", "要改善"], ["next", "下週重點"]].map(([k, l]) => `<label class="f">${l}<textarea data-wk="${k}">${esc(n[k] || "")}</textarea></label>`).join("")}</div>`, `<span class="small muted">自動儲存</span>`)}`;
+  const go = d => { App.week = d; render(); }, on = (id, f) => { const el = $(id, c); if (el) el.onclick = f; };
+  on("#wk-p", () => go(prevW)); on("#wk-n", () => go(addD(w, 7))); on("#wk-l", () => go(last)); on("#wk-rv", () => AutoReview.startReview(pend));
+  $$("[data-wk]", c).forEach(x => x.oninput = () => { const v = { ...note(w), [x.dataset.wk]: x.value }; Store.state.notes["week-" + w] = v; clearTimeout(noteTimers["week-" + w]); noteTimers["week-" + w] = setTimeout(() => Store.saveNote("week-" + w, Store.state.notes["week-" + w]), 600); });
+  bindTradeRows(c, closed.map(t => t.id));
+  const sum = xs => +xs.filter(t => !t.open).reduce((a, t) => a + t.net, 0).toFixed(2), days = [0, 1, 2, 3, 4, 5, 6].map(i => addD(w, i)).filter((d, i) => i < 5 || ts.some(t => t.date === d)), wks = [7, 6, 5, 4, 3, 2, 1, 0].map(i => addD(w, -7 * i));
+  barsChart("wk-day", days.map(d => DOW[parseD(d).getDay()] + " " + d.slice(5).replace("-", "/")), days.map(d => sum(ts.filter(t => t.date === d))));
+  barsChart("wk-tr", wks.map(d => d.slice(5).replace("-", "/")), wks.map(d => sum(inW(d))));
 }
 
 /* ---------- Reports ---------- */
@@ -1635,9 +1794,9 @@ function pageReports(c, banner) {
       closed.forEach((t, i) => { eq += t.net; pk = Math.max(pk, eq); lab.push("#" + (i + 1) + " " + fmtDateShort(t.date)); cum.push(+eq.toFixed(2)); dd.push(+(eq - pk).toFixed(2)); });
       const g = cssVar("--win-strong"), r = cssVar("--loss-strong");
       mkChart("rep-cum", { type: "line", data: { labels: lab, datasets: [{ data: cum, borderWidth: 2, pointRadius: 0, tension: .2, segment: { borderColor: c => c.p1.parsed.y >= 0 ? g : r }, borderColor: g, fill: { target: "origin", above: g + "22", below: r + "22" } }] },
-        options: { interaction: { mode: "index", intersect: false }, scales: { y: moneyAxis, x: { ...catAxis, ticks: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => " Cumulative: " + fmt$(c.parsed.y) } } } } });
+        options: { interaction: { mode: "index", intersect: false }, scales: { y: moneyAxis, x: { ...catAxis, ticks: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => " 累計：" + fmt$(c.parsed.y) } } } } });
       mkChart("rep-dd", { type: "line", data: { labels: lab, datasets: [{ data: dd, borderWidth: 2, pointRadius: 0, borderColor: r, fill: { target: "origin", below: r + "22" } }] },
-        options: { interaction: { mode: "index", intersect: false }, scales: { y: moneyAxis, x: { ...catAxis, ticks: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => " Drawdown: " + fmt$(c.parsed.y) } } } } });
+        options: { interaction: { mode: "index", intersect: false }, scales: { y: moneyAxis, x: { ...catAxis, ticks: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => " 回撤：" + fmt$(c.parsed.y) } } } } });
     });
   } else {
     const cards = [];
@@ -1905,10 +2064,11 @@ function untagSetup(id) {
 }
 function pagePlaybook(c, banner) {
   const st = settings(), all = App.trades;
-  const setups = st.setups;
+  const vis = visSetups(), nHid = st.setups.length - vis.length, setups = App.showEx ? st.setups : vis;
   c.innerHTML = banner + `<div class="row"><span class="t2">Your setups and their rules. Edit anything in place — changes save automatically. Stats are all time.</span><span class="spacer"></span>${missingOneNoteSetups().length ? `<button class="btn" id="pb-onenote">Import OneNote setups (${missingOneNoteSetups().length})</button>` : ""}<button class="btn primary" id="pb-add">+ New setup</button></div>
     ${setups.length ? "" : `<div class="card empty"><h2>No setups yet</h2><p>Create a setup for each pattern you trade, then write the rules a trade must meet to qualify.</p>
       <div class="row" style="justify-content:center"><button class="btn primary" id="pb-add2">+ Create your first setup</button><button class="btn" id="pb-starter">Add example setups</button></div></div>`}
+    ${nHid ? `<div class="row"><button class="btn small" id="pb-ex">${App.showEx ? "隱藏" : "顯示"}未使用的示範 setup（${nHid}）</button></div>` : ""}
     <div class="grid g-2">${setups.map(x => {
       const ts = all.filter(t => t.ann.setup === x.id), s = Core.stats(ts), rules = rulesOf(x);
       const rw = { sum: 0, n: 0 }, rl = { sum: 0, n: 0 };
@@ -1927,6 +2087,7 @@ function pagePlaybook(c, banner) {
     }).join("")}</div>`;
   const add = () => editSetup(null);
   $("#pb-add", c).onclick = add;
+  if ($("#pb-ex", c)) $("#pb-ex", c).onclick = () => { App.showEx = !App.showEx; render(); };
   if ($("#pb-onenote", c)) $("#pb-onenote", c).onclick = () => { const add = missingOneNoteSetups().map(s => ({ ...s, rules: rulesOf(s) })); saveSetups([...settings().setups, ...add]); UI.toast(add.length + " OneNote setups added"); };
   if ($("#pb-add2", c)) $("#pb-add2", c).onclick = add;
   if ($("#pb-starter", c)) $("#pb-starter", c).onclick = () => saveSetups(DEFAULT_SETTINGS.setups.map(s => ({ ...s, id: s.id + "-" + uid(), rules: rulesOf(s) })));
@@ -2127,8 +2288,8 @@ function restoreBackup(file) {
 }
 function exportTradesCSV(trades) {
   const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const head = ["Date", "Account", "Symbol", "Side", "Qty", "Entry time", "Exit time", "Entry", "Exit", "Points", "Gross", "Commission", "Net", "R", "Setup", "Mistakes", "Followed plan", "Emotion", "Grade", "Notes"];
-  const rows = trades.filter(t => !t.open).map(t => [t.date, t.account, t.symbol, t.side, t.qty, t.entryTime, t.exitTime, t.entry.toFixed(2), t.exit.toFixed(2), t.points.toFixed(2), t.gross.toFixed(2), t.commission.toFixed(2), t.net.toFixed(2), t.r === null ? "" : t.r.toFixed(2), setupName(t.ann.setup), (t.ann.mistakes || []).join("; "), t.ann.followed === true ? "Yes" : t.ann.followed === false ? "No" : "", t.ann.emotion || "", gradeOf(t.ann) || "", t.ann.notes || ""].map(q).join(","));
+  const head = ["Date", "Account", "Symbol", "Side", "Qty", "Entry time", "Exit time", "Entry", "Exit", "Points", "Stop", "Gross", "Commission", "Net", "R", "Setup", "Mistakes", "Followed plan", "Emotion", "Grade", "Notes"];
+  const rows = trades.filter(t => !t.open).map(t => [t.date, t.account, t.symbol, t.side, t.qty, t.entryTime, t.exitTime, t.entry.toFixed(2), t.exit.toFixed(2), t.points.toFixed(2), t.ann.stop > 0 ? t.ann.stop : "", t.gross.toFixed(2), t.commission.toFixed(2), t.net.toFixed(2), t.r === null ? "" : t.r.toFixed(2), setupName(t.ann.setup), (t.ann.mistakes || []).join("; "), t.ann.followed === true ? "Yes" : t.ann.followed === false ? "No" : "", t.ann.emotion || "", gradeOf(t.ann) || "", t.ann.notes || ""].map(q).join(","));
   offerDownload("trades-" + isoD(new Date()) + ".csv", [head.join(","), ...rows].join("\n"), "text/csv");
 }
 
@@ -2152,14 +2313,15 @@ function saveAnn(t, patch, immediate) {
 
 function openTrade(id, list) {
   const t = App.trades.find(x => x.id === id); if (!t) return;
+  const same = App.drawerTrade === id && $("#drawer .drawer-b"), keepTop = same ? same.scrollTop : 0, keepChart = same && $("#px-chart") ? $("#px-chart").innerHTML : "";
   App.drawerTrade = id; App.drawerList = list || App.drawerList || filtered().map(x => x.id);
   const st = settings(), a = App.annMap[t.id] || t.ann || {}, setup = st.setups.find(s => s.id === a.setup);
   const idx = App.drawerList.indexOf(id);
-  $("#drawer").innerHTML = `<div class="drawer-h"><span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.side.toUpperCase()}</span><b>${esc(t.symbol)}</b><span class="muted small">${fmtDate(t.date)}</span><span class="spacer"></span>
+  $("#drawer").innerHTML = `<div class="drawer-h"><span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.dir > 0 ? "做多" : "做空"}</span><b>${esc(t.symbol)}</b><span class="muted small">${fmtDate(t.date)}</span><span class="spacer"></span>
     <button class="icon-btn" id="tr-prev" ${idx <= 0 ? "disabled" : ""} aria-label="Previous trade">‹</button><button class="icon-btn" id="tr-next" ${idx < 0 || idx >= App.drawerList.length - 1 ? "disabled" : ""} aria-label="Next trade">›</button><button class="icon-btn" onclick="closeDrawer()" aria-label="Close">✕</button></div>
   ${AutoReview.reviewTop(t)}
   <div class="drawer-b">
-    <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "Open" : fmt$(t.net)}</div></div>
+    <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "未平倉" : fmt$(t.net)}</div></div>
     <div class="kv">
       <div><div class="k">Points</div><div class="v ${plClass(t.points)}">${fmtPts(t.points)}</div></div>
       <div><div class="k">R-multiple</div><div class="v ${plClass(t.r)}">${fmtR(t.r)}</div></div>
@@ -2171,21 +2333,22 @@ function openTrade(id, list) {
       <div><div class="k">Commission</div><div class="v">${fmt$(t.commission)}</div></div>
       <div><div class="k">Account</div><div class="v small">${esc(t.account)}</div></div>
     </div>
-    ${AutoReview.chartHtml()}
-    <label class="f">Setup<select class="sel" id="tr-setup"><option value="">— Select setup —</option>${st.setups.map(s => `<option value="${s.id}" ${s.id === a.setup ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
+    ${AutoReview.chartHtml(keepChart)}
+    ${AutoReview.stopHtml(t)}
+    <label class="f">Setup<select class="sel" id="tr-setup"><option value="">— Select setup —</option>${visSetups(a.setup).map(s => `<option value="${s.id}" ${s.id === a.setup ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
     ${AutoReview.box(t)}
     ${setup && rulesOf(setup).length ? `<div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Setup rules met</span>${AutoReview.rulesBar(t, a, setup)}${rulesOf(setup).map((r, i) => `<label class="row small" style="gap:8px;font-weight:500;align-items:flex-start"><input type="checkbox" data-rule="${r.id}" ${(a.rules || []).includes(r.id) || (a.rules || []).includes(i) ? "checked" : ""} style="margin-top:3px"> <span>${esc(r.text)}${AutoReview.ruleHintHtml(a, setup, i)}</span></label>`).join("")}</div>` : ""}
     <div class="row"><span class="small" style="font-weight:600;color:var(--text-2)">Followed my plan?</span><div class="yn"><button class="y ${a.followed === true ? "on" : ""}" data-fol="1">Yes</button><button class="n ${a.followed === false ? "on" : ""}" data-fol="0">No</button></div>
       <span class="spacer"></span><label class="row small" style="font-weight:600;color:var(--text-2);gap:8px">Grade<select class="sel" id="tr-grade" style="min-width:90px">${["", ...GRADES].map(g => `<option value="${g}" ${(gradeOf(a) || "") === g ? "selected" : ""}>${g || "—"}</option>`).join("")}</select></label></div>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Mistakes</span><div>${st.mistakes.map(m => `<span class="chip sel-chip m ${(a.mistakes || []).includes(m) ? "on" : ""}" data-mis="${esc(m)}">${esc(m)}</span>`).join("")}</div></div>
-    <div class="row"><label class="f" style="flex:1">Emotion at entry<select class="sel" id="tr-emo"><option value="">—</option>${st.emotions.map(e => `<option ${a.emotion === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></label>
-      <label class="f" style="flex:1">Initial risk (points)<input class="inp" id="tr-risk" inputmode="decimal" value="${esc(a.risk ?? "")}" placeholder="${t.risk && !(+a.risk > 0) ? "default " + t.risk : "e.g. 5"}"></label></div>
+    <div class="row"><label class="f" style="flex:1">Emotion at entry<select class="sel" id="tr-emo"><option value="">—</option>${st.emotions.map(e => `<option value="${esc(e)}" ${a.emotion === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></label></div>
     <label class="f">Notes<textarea id="tr-notes" placeholder="Why did I take it? What did I see on the chart? What would I do differently?">${esc(a.notes || "")}</textarea></label>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Chart screenshot</span><div class="shot" id="tr-shot" tabindex="0">Loading…</div><input type="file" id="tr-shot-file" accept="image/*" hidden></div>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Executions</span><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Side</th><th class="r">Qty</th><th class="r">Price</th><th>Order #</th></tr></thead><tbody>
       ${t.fills.map(f => `<tr><td>${timeOf(f.t)}</td><td>${f.side === "B" ? "Buy" : "Sell"}</td><td class="r">${f.q}</td><td class="r">${fmtNum(f.p)}</td><td class="muted">${esc(f.o)}</td></tr>`).join("")}</tbody></table></div></div>
     <div class="row"><span class="spacer"></span><button class="btn danger" id="tr-del">Delete trade</button></div>
   </div>${AutoReview.reviewFoot(t)}`;
+  $("#drawer .drawer-b").scrollTop = keepTop;
   $("#drawer").classList.add("on"); $("#scrim").classList.add("on");
   const go = d => { const n = App.drawerList[idx + d]; if (n) openTrade(n); };
   $("#tr-prev").onclick = () => go(-1); $("#tr-next").onclick = () => go(1);
@@ -2198,7 +2361,6 @@ function openTrade(id, list) {
   $("#tr-grade").onchange = e => { saveAnn(t, { grade: e.target.value || null, rating: null }, true); recomputeSoft(); };
   $$("[data-mis]").forEach(ch => ch.onclick = () => { ch.classList.toggle("on"); saveAnn(t, { mistakes: $$("[data-mis].on").map(x => x.dataset.mis) }); after(); });
   $("#tr-emo").onchange = e => { saveAnn(t, { emotion: e.target.value || null }); after(); };
-  $("#tr-risk").onchange = e => { const v = parseFloat(e.target.value); saveAnn(t, { risk: v > 0 ? v : null }, true); recomputeSoft(); openTrade(t.id); };
   $("#tr-notes").oninput = e => saveAnn(t, { notes: e.target.value });
   const del = $("#tr-del"); del.onclick = () => {
     if (!del.dataset.armed) { del.dataset.armed = 1; del.textContent = "Click again to delete this trade"; return; }
@@ -2553,9 +2715,9 @@ function boot() {
     recompute();
   }).then(() => Cloud.start());
   if (Cloud.enabled) {
-    const bar = document.createElement("div"); bar.id = "cloud-bar"; bar.style.cssText = "position:fixed;right:12px;bottom:10px;z-index:9999;font:12px system-ui;color:#9aa;display:flex;gap:10px;align-items:center";
-    bar.innerHTML = '<span id="cloud-status"></span><button id="cloud-out" style="font:12px system-ui;background:none;border:1px solid #555;color:#aaa;border-radius:5px;padding:2px 8px;cursor:pointer">登出</button>';
-    document.body.appendChild(bar); $("#cloud-out").onclick = () => Cloud.signOut();
+    const bar = document.createElement("div"); bar.id = "cloud-bar";
+    bar.innerHTML = '<span id="cloud-status"></span><button id="cloud-out">登出</button>';
+    $(".side-foot").appendChild(bar); $("#cloud-out").onclick = () => Cloud.signOut();
   }
 }
 document.addEventListener("DOMContentLoaded", boot);
@@ -3052,44 +3214,16 @@ const Imp = (() => {
 })();
 
 /* ===== Public edition: import screen with built-in how-to guide ===== */
-const PLATFORM_GUIDES = {
-  rithmic: ["Rithmic R Trader Pro", [
-    "Open <b>Orders History</b> (or <b>Recent Orders</b> for today) and pick your account and date.",
-    "In <b>Completed Orders</b>, right-click the column headers → <b>Add/Remove columns</b> and make sure Buy/Sell, Symbol, <b>Qty Filled</b>, <b>Avg Fill Price</b> and <b>Update Time</b> are shown.",
-    "Export the list as a CSV file."]],
-  ninja: ["NinjaTrader 8", [
-    "In the Control Center, open <b>New → Trade Performance</b>.",
-    "Pick your account and date range, then click <b>Generate</b>.",
-    "Open the <b>Executions</b> tab (best: times to the second, one row per fill), right-click the grid and choose <b>Export</b> → save as CSV. The <b>Trades</b> tab export works too."]],
-  tradovate: ["Tradovate", [
-    "Open <b>Reports</b> (Account Reports) and choose <b>Performance</b> — the Orders/Fills report works too.",
-    "Set the date range you want.",
-    "Download / export the report as a CSV."]],
-  topstep: ["TopstepX / ProjectX", [
-    "Open your <b>Trades</b> (trade history) view.",
-    "Set the date range.",
-    "Use the <b>Export</b> / download CSV button."]],
-  tos: ["thinkorswim (Schwab)", [
-    "Open the <b>desktop app</b> (the phone app can't export) and go to <b>Monitor → Account Statement</b>.",
-    "Set the <b>From</b> and <b>To</b> dates and click <b>Apply</b>.",
-    "Click the small <b>menu icon</b> at the top-right of the statement → <b>Export to File</b>, and drop that CSV here as-is. Stocks and futures import with their fees; options are skipped for now."]],
-  other: ["Any other platform", [
-    "Look for a report called <b>trade history</b>, <b>fills</b>, <b>executions</b>, <b>orders</b> or <b>performance</b>, and export or download it as <b>CSV</b>.",
-    "Got an Excel file instead? Open it in Excel → <b>File → Save As → CSV</b>.",
-    "Either layout works: <b>one row per fill</b> (buy/sell, quantity, price, symbol, time) or <b>one row per completed trade</b> (entry &amp; exit price and time, symbol, quantity, long/short)."]]
-};
+const PLATFORM_GUIDES = {};
 function guideHTML() {
-  const cur = App.guidePlat || "rithmic";
-  return `<div class="guide">
-    <div class="guide-steps">
-      <div class="gs"><span class="gn">1</span><div><b>Export a CSV</b> of your trades from your trading platform (how-to below).</div></div>
-      <div class="gs"><span class="gn">2</span><div><b>Drop the file here.</b> Several files or days at once is fine — anything already imported is skipped.</div></div>
-      <div class="gs"><span class="gn">3</span><div><b>Check the preview</b> and click Import. If your columns aren't recognized, you'll match them once and it remembers next time.</div></div>
-    </div>
-    <div class="seg" id="plat" style="margin-top:12px">${Object.entries(PLATFORM_GUIDES).map(([k, [l]]) => `<button data-plat="${k}" class="${k === cur ? "on" : ""}">${l.replace(" (R Trader Pro)", "")}</button>`).join("")}</div>
-    <ol class="steps" style="margin-top:10px">${PLATFORM_GUIDES[cur][1].map(s => `<li>${s}</li>`).join("")}</ol>
+  return `<div class="guide"><ol class="steps">
+      <li>登入 IBKR 的 <b>Client Portal</b>（網頁版）。</li>
+      <li>打開 <b>表現與報告 → 賬單（Statements）</b>，選 <b>活動賬單（Activity Statement）</b>。</li>
+      <li>期間選自訂日期或年初至今，格式選 <b>CSV</b>，下載。</li>
+      <li>回到這裡，把檔案拖進「匯入 CSV 檔」。已匯入過的成交會自動略過，所以日期重疊也可以。</li>
+      <li>檢查預覽的筆數和日期，再按匯入。</li></ol>
     ${window.instTipLine ? instTipLine() : ""}
-    <div class="small muted">Menu names can differ a little between platform versions. No CSV? Use the <a href="javascript:void 0" id="go-manual">Add trade manually</a> tab.</div>
+    <div class="small muted">選單名稱可能因 IBKR 版本而略有不同。沒有 CSV？可用<a href="javascript:void 0" id="go-manual">手動新增交易</a>。</div>
   </div>`;
 }
 function openImport(tab = "csv") {
@@ -3799,7 +3933,7 @@ const AutoReview = window.AutoReview = (() => {
   const snap = id => ({ id, ann: JSON.parse(JSON.stringify(annOf(id))) });
   function openReview() {
     const list = filtered().filter(t => isPend(t.id)), ok = list.filter(sure), allN = App.trades.filter(t => isPend(t.id)).length;
-    const other = allN > list.length ? `<div class="small muted">這裡只計目前篩選的日期。全部日期共有 ${allN} 筆未複核，可先在頁頂改選「All time」。</div>` : "";
+    const other = allN > list.length ? `<div class="small muted">這裡只計目前篩選的日期。全部日期共有 ${allN} 筆未複核，可先在頁頂改選「全部日期」。</div>` : "";
     const undo = bulkUndo ? `<div class="banner"><span>剛才一次過接受了 ${bulkUndo.length} 筆。</span><button class="btn small" id="rv-bundo">全部復原</button></div>` : "";
     openModal("快速複核", `<div style="display:flex;flex-direction:column;gap:14px">${undo}
       ${list.length ? `<div>有 <b>${list.length}</b> 筆自動建議等你決定：信心中／高並有 setup <b>${ok.length}</b> 筆，其餘 <b>${list.length - ok.length}</b> 筆需要你看圖。</div>${other}
@@ -3870,7 +4004,38 @@ const AutoReview = window.AutoReview = (() => {
   const MA = [["EMA 9", "#f08c00", b => ema(b.c, 9)], ["EMA 21", "#2b8a3e", b => ema(b.c, 21)], ["SMA 50", "#1c6fd6", b => sma(b.c, 50)], ["SMA 200", "#8e44ad", b => sma(b.c, 200)]];
   const UP = "#d93636", DN = "#1a9850";
   let chartN = 126;
-  const chartHtml = () => `<div class="px-chart" id="px-chart"><div class="small muted">載入圖表…</div></div>`;
+  const chartHtml = keep => `<div class="px-chart" id="px-chart">${keep || '<div class="small muted">載入圖表…</div>'}</div>`;
+
+  /* ---------- 止蝕價 → R ---------- */
+  const fp = v => (+v).toFixed(Math.abs(v) < 1 ? 4 : 2);
+  const stopOk = (t, v) => v > 0 && (t.dir > 0 ? v < t.entry : v > t.entry);
+  function stopHtml(t) {
+    const a = App.annMap[t.id] || t.ann || {}, v = stopOk(t, +a.stop) ? +a.stop : null, C = cfg();
+    const rk = v ? Math.abs(t.entry - v) : +a.risk > 0 ? +a.risk : 0;
+    const pv = t.points && t.qty ? Math.abs(t.gross / (t.points * (t.closedQty || t.qty))) || 1 : 1, tot = rk * t.qty * pv, ap = C.account > 0 ? tot / C.account * 100 : 0, over = ap > C.maxRiskPct, r = rk && !t.open ? t.points / rk : null;
+    const row = (k, x, cls = "") => `<div><div class="k">${k}</div><div class="v ${cls}">${x}</div></div>`;
+    return `<div class="stop-box" id="stop-box"><div class="row" style="gap:8px;flex-wrap:wrap"><label class="row" style="gap:8px" for="tr-stop"><b>止蝕價</b></label><input class="inp" id="tr-stop" inputmode="decimal" autocomplete="off" style="width:110px" value="${v ? esc(String(a.stop)) : ""}" placeholder="${t.dir > 0 ? "低於" : "高於"} ${fp(t.entry)}">${v || +a.risk > 0 ? `<button class="btn ghost small" id="stop-clr">清除</button>` : ""}<span id="stop-chips" class="row" style="gap:6px;flex-wrap:wrap"></span></div>
+      ${rk ? `<div class="kv" style="margin-top:10px">${row("每股風險", fmt$(rk, rk < 1 ? 4 : 2))}${row("總風險", `${fmt$(tot)}<span class="small ${over ? "loss" : "muted"}" style="font-weight:500"> ${ap.toFixed(2)}%</span>`)}${row("結果", r === null ? "未平倉" : fmtR(r), plClass(r))}${[1, 2, 3].map(n => row(`${n}R 價位`, t.entry + t.dir * rk * n > 0 ? fp(t.entry + t.dir * rk * n) : "—")).join("")}</div>
+        ${over ? `<div class="small loss" style="margin-top:6px">總風險超過你設定的上限（帳戶 ${C.maxRiskPct}%，即 ${fmt$(C.account * C.maxRiskPct / 100)}）。</div>` : ""}${r !== null && r < -1.05 ? `<div class="small loss" style="margin-top:6px">實際虧損多於 1R：可能沒有按止蝕離場，或股價跳空。</div>` : ""}${!v ? `<div class="small muted" style="margin-top:6px">以上按舊有的每股風險計算，未有止蝕價。</div>` : ""}`
+      : `<div class="small muted" style="margin-top:6px">填入場時定下的止蝕價，會自動計 R 和總風險。</div>`}</div>`;
+  }
+  function setStop(t, v) {
+    if (v !== null && !stopOk(t, v)) { UI.toast(`${t.dir > 0 ? "做多的止蝕價要低於" : "做空的止蝕價要高於"}入場價 ${fp(t.entry)}`); const el = $("#tr-stop"); if (el) el.value = (App.annMap[t.id] || {}).stop ?? ""; return; }
+    saveAnn(t, { stop: v, risk: v === null ? null : +Math.abs(t.entry - v).toFixed(6) }, true); recompute(); openTrade(t.id);
+  }
+  function bindStop(t) {
+    const el = $("#tr-stop"); if (!el) return;
+    el.onchange = () => { const x = el.value.trim().replace(/[$,\s]/g, ""); setStop(t, x === "" ? null : +x); };
+    const cl = $("#stop-clr"); if (cl) cl.onclick = () => setStop(t, null);
+    stopChips(t, []);
+  }
+  // 參考價：入場日／前一日低位（做空用高位）、固定百分比
+  function stopChips(t, refs) {
+    const box = $("#stop-chips"); if (!box) return; const L = cfg().lossStop;
+    const xs = [...refs, [`${t.dir > 0 ? "−" : "+"}${L}%`, t.entry * (1 - t.dir * L / 100)]].map(([l, v]) => [l, +fp(v)]).filter(([, v]) => stopOk(t, v));
+    box.innerHTML = `<span class="small muted" title="入場時未必已知當日最低／最高價，請填當時真正的止蝕位">參考：</span>` + xs.map(([l, v]) => `<button class="btn small" data-stop="${v}">${l} ${fp(v)}</button>`).join("");
+    box.querySelectorAll("[data-stop]").forEach(b => b.onclick = () => setStop(t, +b.dataset.stop));
+  }
   async function drawChart(t) {
     let rec = null; try { rec = await pGet(tdSymbol(t.symbol)); } catch (e) {}
     const el = $("#px-chart"); if (!el || App.drawerTrade !== t.id) return;
@@ -3898,7 +4063,9 @@ const AutoReview = window.AutoReview = (() => {
     const marks = Object.values(g).map(o => ({ ...o, p: o.v / o.q, exit: (o.side === "B") !== (t.dir > 0) })).sort((x, y) => x.k - y.k);
     let lo = minOf(b.l, s, e), hi = maxOf(b.h, s, e);
     if (!odd) marks.forEach(m => { lo = Math.min(lo, m.p); hi = Math.max(hi, m.p); });
-    const pad = (hi - lo) * 0.14 || 1; lo = Math.max(0, lo - pad); hi += pad;
+    if (!odd) stopChips(t, [["入場日" + (t.dir > 0 ? "低位" : "高位"), (t.dir > 0 ? b.l : b.h)[i0] * F], ...(i0 ? [["前一日" + (t.dir > 0 ? "低位" : "高位"), (t.dir > 0 ? b.l : b.h)[i0 - 1] * F]] : [])]);
+    const sa = App.annMap[t.id] || {}, sp = !odd && stopOk(t, +sa.stop) ? sa.stop / F : null; if (sp) { lo = Math.min(lo, sp); hi = Math.max(hi, sp); }
+    const pad = (hi - lo) * 0.2 || 1; lo = Math.max(0, lo - pad); hi += pad;
     const pw = W - PR, X = k => (k - s + 0.5) * pw / n, Y = v => T + (hi - v) / (hi - lo) * PH, bw = Math.max(1, Math.min(9, pw / n * 0.65));
     const vmax = maxOf(b.v, s, e) || 1, f1 = x => x.toFixed(1); let g0 = "";
     for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g0 += `<line x1="0" x2="${pw}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="#eceef4"/><text x="${pw + 6}" y="${f1(Y(v) + 4)}">${v >= 1000 ? v.toFixed(0) : v.toFixed(2)}</text>`; }
@@ -3908,23 +4075,44 @@ const AutoReview = window.AutoReview = (() => {
     const ln = mas.map((m, q) => { let d = "", pen = false; for (let k = s; k <= e; k++) { const v = m[k]; if (v === null || v === undefined || v < lo || v > hi) { pen = false; continue; } d += (pen ? "L" : "M") + f1(X(k)) + " " + f1(Y(v)); pen = true; } return `<path d="${d}" fill="none" stroke="${MA[q][1]}" stroke-width="1.4"/>`; }).join("");
     // 箭嘴 + 文字（文字會避開其他文字）
     const used = [], hit = r => used.some(u => r.x < u.x + u.w && r.x + r.w > u.x && r.y < u.y + u.h && r.y + r.h > u.y);
+    const arrows = marks.map(m => { const up = m.side === "B", y = up ? Y(b.l[m.k]) + 5 : Y(b.h[m.k]) - 5; return { x: X(m.k) - 7, y: up ? y - 1 : y - 11, w: 14, h: 12 }; });
+    const cross = (q, u) => q.x < u.x + u.w && q.x + q.w > u.x && q.y < u.y + u.h && q.y + q.h > u.y;
+    const busy = q => {
+      for (let k = Math.max(s, s + Math.floor((q.x - 4) / pw * n) - 1); k <= e && X(k) - bw < q.x + q.w + 3; k++) {
+        if (X(k) + bw < q.x - 3) continue;
+        if (Y(b.h[k]) < q.y + q.h + 2 && Y(b.l[k]) > q.y - 2) return true;
+        for (const m of mas) { const v = m[k]; if (v && Y(v) > q.y - 2 && Y(v) < q.y + q.h + 2) return true; }
+      }
+      return arrows.some(u => cross(q, u)) || (!odd && marks.some(m => cross(q, { x: X(m.k) - 7, y: Y(m.p) - 2, w: 14, h: 4 })));
+    };
+    // 止蝕線；文字放在不壓住蠟燭和箭嘴的位置
+    let stl = ""; if (sp) {
+      const y = Y(sp), w = `止蝕 ${fp(sp)}`.length * 6.6 + 16;
+      let q = null; const under = t.dir > 0;
+      for (const dn of [under, !under]) for (let x = 2; !q && x < pw - w; x += 8) { const z = { x, y: dn ? y + 3 : y - 17, w, h: 14 }; if (z.y > 0 && z.y < T + PH - 14 && !busy(z)) q = z; }
+      q = q || { x: 2, y: under ? T + PH - 15 : 1, w, h: 14 };
+      used.push(q, { x: 0, y: y - 2, w: pw, h: 4 });
+      stl = `<path d="M0 ${f1(y)}H${f1(pw)}" stroke="#c92a2a" stroke-width="1.4" stroke-dasharray="6 4"/><text x="${f1(q.x + 2)}" y="${f1(q.y + 11)}" style="font-weight:700;fill:#c92a2a;paint-order:stroke;stroke:#fff;stroke-width:3px">止蝕 ${fp(sp)}</text>`; }
     const mk = marks.map(m => {
       const buy = m.side === "B", x = X(m.k), col = buy ? "#111827" : "#c2410c", y = buy ? Y(b.l[m.k]) + 5 : Y(b.h[m.k]) - 5, d = buy ? 1 : -1;
       const ret = m.exit && t.entry ? t.dir * (m.p * F / t.entry - 1) : null, verb = t.dir > 0 ? (buy ? "買" : "賣") : (buy ? "平倉" : "沽空");
       const txt = `${verb} ${b.d[m.k].slice(5).replace("-", "/")}` + (ret !== null ? ` ${pct(ret)}` : ""), w = txt.length * 6.6 + 8;
       const r = { x: Math.min(Math.max(0, x - w / 2), pw - w), y: y + (buy ? 11 : -25), w, h: 14 };
-      // 先找不壓住蠟燭和其他文字的位置；找不到就只避開其他文字
-      const onBar = q => { for (let k = s; k <= e; k++) if (X(k) > q.x - 2 && X(k) < q.x + q.w + 2 && Y(b.h[k]) < q.y + q.h && Y(b.l[k]) > q.y) return true; return false; };
-      const y0 = r.y, fits = q => q.y >= 0 && q.y <= T + PH - 14, tryY = (dir, bad) => { for (let z = 0; z < 40; z++) { const q = { ...r, y: y0 + dir * z * 6 }; if (!fits(q)) { if (z) return null; continue; } if (!bad(q)) return q; } return null; };
-      const pos = tryY(d, q => hit(q) || onBar(q)) || tryY(-d, q => hit(q) || onBar(q)) || tryY(d, hit) || tryY(-d, hit);
-      r.y = pos ? pos.y : Math.min(Math.max(0, y0), T + PH - 14);
+      // 找最近而不壓住蠟燭、均線、箭嘴和其他文字的位置；找不到就只避開其他文字
+      const x0 = r.x, y0 = r.y; let best = null, alt = null;
+      for (let dy = -PH; dy <= PH; dy += 6) for (let dx = -140; dx <= 140; dx += 10) {
+        const q = { ...r, x: x0 + dx, y: y0 + dy }; if (q.x < 0 || q.x + w > pw || q.y < 1 || q.y > T + PH - 15) continue;
+        const c = Math.abs(dy) + Math.abs(dx) * 0.9 + (dy * d < 0 ? 24 : 0); if ((best && c >= best.c) || hit(q)) continue;
+        if (!busy(q)) best = { ...q, c }; else if (!alt || c < alt.c) alt = { ...q, c };
+      }
+      const pos = best || alt; if (pos) { r.x = pos.x; r.y = pos.y; } else r.y = Math.min(Math.max(1, y0), T + PH - 15);
       used.push({ ...r });
-      const ly = r.y > y ? r.y : r.y + 14, lead = Math.abs(ly - (y + 9 * d)) > 14 ? `<path d="M${f1(x)} ${f1(y + 9 * d)}L${f1(Math.min(Math.max(x, r.x + 4), r.x + w - 4))} ${f1(ly)}" stroke="${col}" stroke-width=".8" opacity=".6"/>` : "";
+      const ly = r.y > y ? r.y : r.y + 14, lead = Math.abs(ly - (y + 9 * d)) > 14 || x < r.x || x > r.x + w ? `<path d="M${f1(x)} ${f1(y + 9 * d)}L${f1(Math.min(Math.max(x, r.x + 4), r.x + w - 4))} ${f1(ly)}" stroke="${col}" stroke-width=".8" opacity=".6"/>` : "";
       return lead + `<path d="M${f1(x)} ${f1(y)}l-5 ${9 * d}h10z" fill="${col}"/>${odd ? "" : `<path d="M${f1(x - 6)} ${f1(Y(m.p))}h12" stroke="${col}" stroke-width="2"/>`}<text x="${f1(r.x + 4)}" y="${f1(r.y + 11)}" style="font-weight:700;fill:${col};paint-order:stroke;stroke:#fff;stroke-width:3px">${txt}</text>`;
     }).join("");
     el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap"><b>日線圖</b><span class="spacer"></span><div class="seg mini" role="group" aria-label="入場前顯示多久">${[[63, "3 個月"], [126, "6 個月"], [252, "1 年"]].map(([v, l]) => `<button data-pxn="${v}" class="${chartN === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="px-leg">${MA.map(m => `<span><i style="background:${m[1]}"></i>${m[0]}</span>`).join("")}<span>紅升綠跌</span></div>
-      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.symbol)} 日線圖及買賣位置">${g0}${cd}${ln}${mk}<path id="px-cx" stroke="#9ca3af" stroke-dasharray="3 3"/></svg>
+      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.symbol)} 日線圖及買賣位置">${g0}${cd}${ln}${stl}${mk}<path id="px-cx" stroke="#9ca3af" stroke-dasharray="3 3"/></svg>
       <div class="px-tip" id="px-tip"></div>`;
     const tip = $("#px-tip"), cx = $("#px-cx"), base = odd ? "成交價與圖上股價對不上，箭嘴只表示日期。" : F !== 1 ? `圖上股價已按之後的拆股調整（${F > 1 ? `1 拆 ${F}` : `${Math.round(1 / F * 100) / 100} 合 1`}），成交價已同樣調整。` : "把滑鼠移到圖上，可看當日價格。橫線是你的成交均價。"; tip.textContent = base;
     const sv = el.querySelector("svg");
@@ -3954,7 +4142,7 @@ const AutoReview = window.AutoReview = (() => {
   function bindBox(t) {
     $$("[data-au]").forEach(bn => bn.onclick = () => { accept(t, bn.dataset.au); setTimeout(() => openTrade(t.id), 80); });
     $$("[data-rv]").forEach(bn => bn.onclick = () => act(bn.dataset.rv));
-    drawChart(t);
+    bindStop(t); drawChart(t);
     const rb = $("#au-rules"); if (rb) rb.onclick = () => { if (applyRules(t)) { recomputeSoft(); openTrade(t.id); UI.toast("已按自動檢查勾選規則，你仍可逐項修改"); } };
     const r1 = $("#au-run1"); if (r1) r1.onclick = () => run({ ids: [t.id], force: true }).then(() => openTrade(t.id));
   }
@@ -3983,7 +4171,7 @@ const AutoReview = window.AutoReview = (() => {
         <label class="f">虧損後幾分鐘內再入場算報復交易<input class="inp" id="au-rev" inputmode="numeric" value="${esc(C.revengeMin)}"></label>
       </div>
       <label class="f">不覆盤的長線投資（逗號分隔）<input class="inp" id="au-skip" value="${esc(C.skip)}"></label>
-      <label class="row small" style="gap:8px"><input type="checkbox" id="au-autorules" ${C.autoRules !== false ? "checked" : ""}> 已選 setup 但未勾規則的交易，自動按檢查結果勾選「Setup rules met」</label>
+      <label class="row small" style="gap:8px"><input type="checkbox" id="au-autorules" ${C.autoRules !== false ? "checked" : ""}> 已選 setup 但未勾規則的交易，自動按檢查結果勾選「符合的 setup 規則」</label>
       <div class="row"><button class="btn ghost" id="au-clear">清除股價快取</button><span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" id="au-save">儲存</button></div></div>`);
     $("#au-save").onclick = () => {
       setKey($("#au-key").value);
@@ -3993,7 +4181,7 @@ const AutoReview = window.AutoReview = (() => {
     };
     $("#au-clear").onclick = async () => { const db = await openP(); db.transaction("bars", "readwrite").objectStore("bars").clear(); UI.toast("已清除股價快取"); };
   }
-  return { ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, autoTick, openReview, endReview, reviewTop, reviewFoot, chartHtml, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
+  return { ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, autoTick, openReview, startReview, stopHtml, cfg, endReview, reviewTop, reviewFoot, chartHtml, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
 })();
 
 /* ===== Autocorrect: fixes common misspellings as you type (Backspace right after a fix undoes it) ===== */
