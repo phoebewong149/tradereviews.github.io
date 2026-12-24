@@ -363,6 +363,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .st-tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;white-space:nowrap;background:var(--accent-soft);color:var(--accent)}.st-cross{background:var(--loss-bg);color:var(--loss)}.more-btn{display:none}
 #cloud-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--side-text)}
 #cloud-out{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:7px;padding:5px 12px;cursor:pointer;white-space:nowrap}
+#acct-card .score-big{margin-bottom:8px}#acct-card .tbl td .small{font-size:11px}.acct-notes{margin-top:12px;line-height:1.6}.acct-notes p{margin:0 0 6px}.acct-rec{margin-top:8px}.acct-rec summary{cursor:pointer;font-weight:600;padding:6px 0}#cls-card .sel{max-width:140px}
 .wk-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wk-nav b{font-size:16px}
 .wk-note{border-left:3px solid var(--accent);padding:10px 14px;background:var(--accent-soft);border-radius:8px;white-space:pre-wrap}
 .wk-refl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.wk-refl textarea{min-height:110px}
@@ -371,7 +372,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
   .filters{display:grid;grid-template-columns:1fr auto;width:100%}.filters:not(.open)>#f-account,.filters:not(.open)>#f-symbol,.filters:not(.open)>#f-setup{display:none}.filters>.inp{order:2}.filters.open>#f-account,.filters.open>#f-symbol,.filters.open>#f-setup{order:3;grid-column:1/-1}
   .kpi:has(.wl-bar){flex-direction:column;align-items:stretch}.kpi .wl-bar{width:100%}
   .topbar .filters{order:9}.topbar h1{flex:1;white-space:nowrap}.topbar #f-cat{order:8;flex:1 0 100%}
-  #ib-card .card-h,#fx-card .card-h{flex-direction:column;align-items:flex-start;gap:2px}#ib-card th,#ib-card td,#fx-card th,#fx-card td{padding-left:3px;padding-right:3px;font-size:11px;white-space:normal;letter-spacing:0}
+  #ib-card .card-h,#fx-card .card-h,#acct-card .card-h,#cls-card .card-h{flex-direction:column;align-items:flex-start;gap:2px}#ib-card th,#ib-card td,#fx-card th,#fx-card td,#acct-card th,#acct-card td,#cls-card th,#cls-card td{padding-left:3px;padding-right:3px;font-size:11px;white-space:normal;letter-spacing:0}
   .drawer-h{flex-wrap:wrap;padding:12px 14px}.drawer-h>.muted{order:9;flex:1 0 100%}
   .card-h:has(>.log-act){flex-direction:column;align-items:stretch}.content .card-h>.seg{align-self:flex-start}
   .log-act:not(.open)>.lg-x{display:none}
@@ -661,8 +662,14 @@ const Core = (() => {
 
   /* ---------- IBKR 連接資料（逐筆成交，每筆有唯一 trade_id） ---------- */
   const FUND_RX = /\bETFS?\b|\bETN\b|ISHARES|PROSHARES|MICROSECTORS|\b3X\b|^VANG(UARD)? |TRACKER FUND|INDE(X)?$|\bIDX\b/i;
-  const FUND_SYMS = new Set("VOO,QQQ,QQQM,QQQE,QQEW,TQQQ,SQQQ,SPY,SPYM,SPYL,VUAA,RSP,IWM,DIA,SMH,SOXX,SOXL,IGV,IBB,ARKG,ARKK,BUG,COPX,DRAM,FNGU,GDX,GDXU,UGL,GLD,SLV,2800,7226".split(","));
-  const isFund = f => f.fund === 1 || (f.fund === undefined && FUND_SYMS.has(f.s));
+  // 指數基金（包括槓桿、行業）預設長線；主動基金、商品、ETN 不自動當長線，列為待確認
+  const INDEX_SYMS = new Set("VOO,QQQ,QQQM,QQQE,QQEW,TQQQ,SQQQ,SPY,SPYM,SPYL,VUAA,RSP,IWM,DIA,SMH,SOXX,SOXL,IGV,IBB,BUG,COPX,GDX,2800,7226".split(","));
+  const LEV_SYMS = new Set("TQQQ,SQQQ,SOXL,7226".split(","));
+  const OTHER_FUNDS = { ARKG: "主動基金", ARKK: "主動基金", DRAM: "主動基金", FNGU: "槓桿 ETN（追蹤指數的票據，不是基金）", GDXU: "槓桿 ETN（追蹤指數的票據，不是基金）", UGL: "槓桿商品基金", GLD: "商品基金", SLV: "商品基金" };
+  const isFund = f => f.fund === 1 || (f.fund === undefined && (INDEX_SYMS.has(f.s) || !!OTHER_FUNDS[f.s]));
+  const fundKind = s => INDEX_SYMS.has(s) ? (LEV_SYMS.has(s) ? "槓桿指數基金" : "指數基金") : OTHER_FUNDS[s] || "";
+  const autoClass = f => INDEX_SYMS.has(f.s) ? "fund" : isFund(f) ? "pending" : "stock";
+  const classOf = (f, st) => { const o = ((st || {}).fundCls || {})[f.s]; return o === "stock" || o === "fund" || o === "pending" ? o : autoClass(f); };
   // 換算成美元，只用於盈虧、佣金合計；成交價一律保留原來貨幣
   const FX_USD = { USD: 1, HKD: 1 / 7.8, EUR: 1.12645 };
   function zoned(iso, tz) {
@@ -718,13 +725,13 @@ const Core = (() => {
     for (const list of Object.values(groups)) {
       list.sort((x, y) => (x.t < y.t ? -1 : x.t > y.t ? 1 : x._i - y._i));
       let cur = null, pos = 0, lots = [];
-      const cur0 = (list.find(f => f.cur) || {}).cur || "USD", fx = FX_USD[cur0] || 1, fund = list.some(isFund);
+      const cur0 = (list.find(f => f.cur) || {}).cur || "USD", fx = FX_USD[cur0] || 1, clsF = list.find(isFund) || list[0], cls = classOf(clsF, settings), fund = cls === "fund";
       const pv = pointValue(list[0].s, settings.instruments) * fx;
       const start = (f, dir) => {
         cur = {
           account: f.a, symbol: f.s, root: rootOf(f.s), dir, side: dir > 0 ? "Long" : "Short",
           entryTime: f.t, exitTime: null, fills: [], entryQty: 0, entryNotional: 0,
-          exitQty: 0, exitNotional: 0, gross: 0, maxPos: 0, commImported: null, pv, firstKey: f.k, cur: cur0, fx, fund
+          exitQty: 0, exitNotional: 0, gross: 0, maxPos: 0, commImported: null, pv, firstKey: f.k, cur: cur0, fx, fund, cls
         };
       };
       const addFillPart = (f, qty, isEntry) => {
@@ -888,7 +895,7 @@ const Core = (() => {
     return { parts, score };
   }
 
-  return { mergeIbkr, isConnJSON, isFund, FX_USD, parseCSV, importFills, buildTrades, enrich, stats, edgeScore, rootOf, pointValue, parseTime, hash, POINT_VALUES, mapHeaders, num };
+  return { mergeIbkr, isConnJSON, isFund, fundKind, autoClass, classOf, FX_USD, parseCSV, importFills, buildTrades, enrich, stats, edgeScore, rootOf, pointValue, parseTime, hash, POINT_VALUES, mapHeaders, num };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 
@@ -1301,14 +1308,16 @@ const gradeCls = g => !g ? "" : g[0] === "A" ? "gA" : "gB";
 
 /* ---------- Derive ---------- */
 /* 分類：股票、長線指數基金／ETF 分開統計 */
-const CATS = [["stock", "股票"], ["fund", "長線指數基金／ETF"], ["all", "全部"]];
+const CATS = [["stock", "主動交易"], ["fund", "長線指數基金"], ["pending", "待確認分類"], ["all", "全部"]];
 const STATUS = { full: "完整交易", partial: "部分平倉", open: "未平倉", cross: "跨年持倉" };
+/* 已實現盈虧：有 IBKR 數字就用 IBKR 的（已扣費用），否則用自己計的 */
+const realizedOf = t => t.rp !== null && t.rp !== undefined ? t.rp : t.open ? t.gross : t.net;
 function deriveTrades(s) {
   const built = Core.buildTrades(App.fills, s);
   for (const t of built) if (t.cross && App.annMap[t.id] && App.annMap[t.id].auto) { const { auto, ...rest } = App.annMap[t.id]; App.annMap[t.id] = rest; }   // 入場在資料之前，自動判斷不適用
   App.allTrades = Core.enrich(built, s, App.annMap).map(t => ({ ...t, gradeV: GRADE_VAL[gradeOf(t.ann)] || null }));
   const c = App.filters.cat || "stock";
-  App.trades = c === "all" ? App.allTrades : App.allTrades.filter(t => t.fund === (c === "fund"));
+  App.trades = c === "all" ? App.allTrades : App.allTrades.filter(t => t.cls === c);
 }
 function recompute() {
   const days = Store.state.days;
@@ -1466,7 +1475,7 @@ function renderTopbar(title, showFilters = true) {
   const accounts = [...new Set(App.trades.map(t => t.account))].sort();
   const roots = [...new Set(App.trades.map(t => t.root))].sort();
   const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
-  const catSel = App.allTrades && App.allTrades.some(t => t.fund) ? `<select class="sel" id="f-cat" aria-label="交易分類">${CATS.map(([v, l]) => opt(v, l, f.cat || "stock")).join("")}</select>` : "";
+  const catSel = App.allTrades && App.allTrades.some(t => t.cls !== "stock") ? `<select class="sel" id="f-cat" aria-label="交易分類">${CATS.map(([v, l]) => opt(v, l, f.cat || "stock")).join("")}</select>` : "";
   $("#topbar").innerHTML = `<button class="mnav-btn" aria-label="Open menu" onclick="mnavOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>${title}</h1>
     ${["config", "playbook"].includes(App.route) || folderOf(App.route) ? "" : catSel}
     ${showFilters ? `<div class="filters ${App.fOpen ? "open" : ""}">
@@ -1548,6 +1557,7 @@ function pageDashboard(c, banner) {
     <div class="card kpi"><div><div class="lbl">Avg win / avg loss</div><div class="val">${fmtNum(s.wlRatio)}</div></div>
       <div class="wl-bar"><div class="bar"><span style="flex:${s.avgWin || 0.0001}"></span><span style="flex:${Math.abs(s.avgLoss) || 0.0001}"></span></div><div class="nums"><span class="win">${fmt$k(s.avgWin)}</span><span class="loss">${fmt$k(s.avgLoss)}</span></div></div></div>
   </div>
+  ${acctCard()}
   <div class="grid g-dash">
     <div class="card"><div class="card-h"><h3>Edge score</h3><span class="muted small" title="Average of six components, each scaled 0–100">0–100</span></div>
       <div class="card-b"><div class="chart-box sm"><canvas id="ch-radar" aria-label="Edge score components"></canvas></div>
@@ -1638,7 +1648,7 @@ const COLS = {
   exit: ["Exit", t => t.exit !== null ? fmtNum(t.exit) : "open", "exit", "r"],
   points: ["Points", t => `<span class="${plClass(t.points)}">${fmtPts(t.points)}</span>`, "points", "r"],
   r: ["R", t => `<span class="${plClass(t.r)}">${fmtR(t.r)}</span>`, "r", "r"],
-  net: ["Net P&L", t => t.open ? (t.exitQty > 0 ? `<span class="muted small">已實現 ${fmt$(t.gross)}</span>` : '<span class="muted">open</span>') : `<b class="${plClass(t.net)}">${fmt$(t.net)}</b>`, "net", "r"],
+  net: ["Net P&L", t => t.open ? (t.exitQty > 0 ? `<span class="muted small">已實現 ${fmt$(realizedOf(t))}</span>` : '<span class="muted">open</span>') : `<b class="${plClass(t.net)}">${fmt$(t.net)}</b>`, "net", "r"],
   netR: ["Net R", t => t.open ? '<span class="muted">open</span>' : t.r === null || t.r === undefined ? '<span class="muted" title="No initial risk set">—</span>' : `<b class="${plClass(t.r)}">${fmtR(t.r)}</b>`, "r", "r"],
   dur: ["Duration", t => t.cross ? "—" : fmtDur(t.duration), "duration", "r"],
   setup: ["Setup", t => t.ann.setup ? `<span class="chip">${esc(setupName(t.ann.setup))}</span>` : '<span class="muted">—</span>', null],
@@ -1759,16 +1769,67 @@ function bindPremarket(c) {
   $$("[data-pm-open]", c).forEach(b => b.onclick = () => { const [d, id] = b.dataset.pmOpen.split("|"); openLightbox("premarket", id, d); });
 }
 
+/* ---------- 帳戶已實現盈虧 ---------- */
+function acctCard() {
+  const A = App.allTrades || [], F = App.fills.filter(x => x.x); if (!F.length) return "";
+  const K = ["stock", "fund", "pending"], sum = (ts, g) => ts.reduce((a, t) => a + g(t), 0);
+  const pick = (st, k) => A.filter(t => (st === "all" || t.status === st) && (k === "all" || t.cls === k));
+  const cell = (st, k, b) => { const ts = pick(st, k), v = sum(ts, realizedOf); return `<td class="r">${ts.length ? `<span class="${st === "open" ? "muted" : plClass(v)}">${b ? "<b>" : ""}${fmt$(v)}${b ? "</b>" : ""}</span><div class="small muted">${ts.length} 筆</div>` : `<span class="muted">—</span>`}</td>`; };
+  const row = (l, st, b) => `<tr data-acct="${st}"><td>${b ? "<b>" + l + "</b>" : l}</td>${[...K, "all"].map(k => cell(st, k, b || k === "all")).join("")}</tr>`;
+  const total = sum(A, realizedOf), byC = {}; F.forEach(f => { const c = f.cur || "USD"; byC[c] = (byC[c] || 0) + (f.rp || 0); });
+  const ib = Object.entries(byC).reduce((a, [c, v]) => a + v * (Core.FX_USD[c] || 1), 0), other = App.fills.length - F.length;
+  const m = (v, c) => (v < 0 ? "-" : "") + c + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const sy = { USD: "US$", HKD: "HK$", EUR: "€" }, fee = {}; F.forEach(f => { const c = f.cur || "USD"; fee[c] = (fee[c] || 0) + (f.c || 0); });
+  const cById = {}; F.forEach(f => cById[f.k] = f);
+  const hk = A.filter(t => t.cur === "HKD" && !t.open && !t.cross && t.fills.every(f => cById[f.k])), hg = sum(hk, t => t.gross / t.fx), hr = sum(hk, t => t.rp / t.fx), hc = sum(hk, t => t.fills.reduce((a, f) => a + (cById[f.k].c || 0) * f.q / cById[f.k].q, 0)), hd = hg - hc - hr;
+  const fxFee = (settings().ibkrFx || []).reduce((a, x) => a + (x.c || 0), 0), st = pick("full", "stock"), cr = pick("cross", "stock"), cn = sum(cr, realizedOf);
+  const li = (a, b) => `<tr><td>${a}</td><td class="r">${b}</td></tr>`;
+  return `<div class="card" id="acct-card"><div class="card-h"><h3>帳戶已實現盈虧（美元）</h3><span class="small muted">整個帳戶、全部日期，不受上方篩選影響</span></div><div class="card-b">
+    <div class="score-big ${plClass(total)}" id="acct-total">${fmt$(total)}</div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>已賣出的部分</th><th class="r">主動交易</th><th class="r">長線指數基金</th><th class="r">待確認</th><th class="r">合計</th></tr></thead><tbody>${row("完整交易", "full")}${row("部分平倉（已賣部分）", "partial")}${row("跨年持倉", "cross")}${row("未平倉（未有賣出）", "open")}${row("合計", "all", true)}</tbody></table></div>
+    <div class="acct-notes small">
+      <p><b>和主動交易統計的分別：</b>勝率、期望值只計主動交易中已完結的 ${st.length + cr.length} 筆（完整 ${st.length}${cr.length ? `＋跨年 ${cr.length}` : ""}），淨盈虧 ${fmt$(sum(st, realizedOf) + cn)}。部分平倉和未平倉不計入。</p>
+      <p><b>和浮盈虧的分別：</b>這裡只計已賣出的部分。手上持股按市價的升跌（浮盈虧）沒有計算，也沒有包括股息和利息。</p>
+      <p><b>費用：</b>IBKR 的已實現盈虧已扣買賣佣金。未賣出股票的買入佣金會留在成本內，賣出時才計。外匯兌換佣金 ${m(fxFee, "HK$")} 沒有計入。</p>
+      <p><b>匯率：</b>固定 1 美元 = 7.8 港元、1 歐元 = 1.12645 美元，不是每日匯率，所以可能和 IBKR 月結單的折算不同。</p>
+    </div>
+    <details class="acct-rec"><summary>和 IBKR 對帳</summary><div class="tbl-wrap"><table class="tbl"><tbody>
+      ${Object.entries(byC).map(([c, v]) => li(`IBKR 已實現盈虧（${c}）`, m(v, sy[c] || c + " "))).join("")}
+      ${li("IBKR 合計（折算美元）", m(ib, "US$"))}${li("這裡的合計" + (other ? "（包括其他匯入檔案）" : ""), m(total, "US$"))}${li("<b>相差</b>", `<b id="acct-diff">${m(Math.abs(total - ib) < 0.005 ? 0 : total - ib, "US$")}</b>`)}
+      ${Object.entries(fee).map(([c, v]) => li(`股票成交佣金（${c}）`, m(v, sy[c] || c + " "))).join("")}
+      ${hk.length ? li("港股毛盈虧", m(hg, "HK$")) + li("港股毛盈虧減佣金", m(hg - hc, "HK$")) + li("港股 IBKR 已實現盈虧", m(hr, "HK$")) + li("<b>港股費用差額（待核對）</b>", `<b id="acct-hk">${m(hd, "HK$")}</b>`) : ""}
+    </tbody></table></div>${hk.length && Math.abs(hd) > 0.005 ? `<div class="small muted" style="margin-top:6px">IBKR 多扣了 ${m(hd, "HK$")}，成交紀錄沒有列明是甚麼。可能是印花稅和交易徵費，要用月結單核對。上面的合計已跟 IBKR 扣除。</div>` : ""}</details></div></div>`;
+}
+/* ---------- 基金分類 ---------- */
+const CLS_NAME = { stock: "主動交易", fund: "長線指數基金", pending: "待確認" };
+const clsSelect = (sym, cls) => `<select class="sel" data-cls="${esc(sym)}" aria-label="${esc(sym)} 分類">${Object.entries(CLS_NAME).map(([v, l]) => `<option value="${v}"${v === cls ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+function setClass(sym, v) {
+  const st = settings(), m = { ...(st.fundCls || {}) }, f = App.fills.find(x => x.s === sym && Core.isFund(x)) || App.fills.find(x => x.s === sym) || { s: sym };
+  if (v === Core.autoClass(f)) delete m[sym]; else m[sym] = v;
+  Store.saveSettings({ ...st, fundCls: m }); recompute(); UI.toast(`${sym} 已改為「${CLS_NAME[v]}」`);
+}
+function bindCls(c) { $$("[data-cls]", c).forEach(b => b.onchange = () => setClass(b.dataset.cls, b.value)); }
+function clsCard() {
+  const by = {}, man = settings().fundCls || {}; App.allTrades.forEach(t => (by[t.symbol] = by[t.symbol] || []).push(t));
+  const ord = { pending: 0, fund: 1, stock: 2 };
+  const list = Object.entries(by).filter(([s, ts]) => ts[0].cls !== "stock" || man[s] || App.fills.some(f => f.s === s && Core.isFund(f))).sort((a, b) => ord[a[1][0].cls] - ord[b[1][0].cls] || (a[0] < b[0] ? -1 : 1));
+  if (!list.length) return "";
+  const nP = list.filter(x => x[1][0].cls === "pending").length;
+  return `<div class="card" id="cls-card"><div class="card-h"><h3>基金分類${nP ? `（${nP} 隻待確認）` : ""}</h3><span class="small muted">改了會即時重新計算</span></div><div class="card-b"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>代碼</th><th>類型</th><th class="r">交易</th><th class="r">已實現</th><th>分類</th></tr></thead><tbody>${list.map(([s, ts]) => { const v = ts.reduce((a, t) => a + realizedOf(t), 0); return `<tr><td><b>${esc(s)}</b></td><td>${esc(Core.fundKind(s) || (ts[0].cls === "stock" ? "股票" : "未能識別"))}${man[s] ? ' <span class="st-tag st-partial">手動</span>' : ""}</td><td class="r">${ts.length}</td><td class="r ${plClass(v)}">${fmt$(v)}</td><td>${clsSelect(s, ts[0].cls)}</td></tr>`; }).join("")}</tbody></table></div>
+    <div class="small muted" style="margin-top:8px">指數基金（包括槓桿和行業指數基金）預設為長線。主動基金、商品和 ETN 不會自動當長線，要你決定。其他股票可以打開該筆交易，在最底更改分類。</div></div></div>`;
+}
+
 /* ---------- Trade log ---------- */
 function ibkrCards() {
   const f = App.fills.filter(x => x.x), fx = settings().ibkrFx || []; if (!f.length) return "";
   const n = (a, g) => a.filter(g).length, ds = f.map(x => x.t).sort(), A = App.allTrades.filter(t => t.fills.some(x => x.x)), nl = App.fills.length - f.length;
   const kv = (k, v) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`;
   const row = (l, ts) => `<tr><td>${l}</td>${Object.keys(STATUS).map(k => `<td class="r">${n(ts, t => t.status === k)}</td>`).join("")}<td class="r"><b>${ts.length}</b></td></tr>`;
+  const st = settings(), cf = x => Core.classOf(x, st);
   const cur = [...new Set(f.map(x => x.cur || "USD"))].sort((a, b) => a === "USD" ? -1 : b === "USD" ? 1 : a < b ? -1 : 1);
   return `<div class="card" id="ib-card"><div class="card-h"><h3>IBKR 資料核對</h3><span class="small muted">${fmtDate(ds[0].slice(0, 10))} 至 ${fmtDate(ds[ds.length - 1].slice(0, 10))}</span></div><div class="card-b">
-    <div class="kv">${kv("成交總數", f.length + fx.length)}${kv("股票成交", n(f, x => !Core.isFund(x)))}${kv("指數基金／ETF 成交", n(f, Core.isFund))}${kv("外匯兌換", fx.length)}${cur.map(c => kv(c + " 成交", n(f, x => (x.cur || "USD") === c))).join("")}</div>
-    <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>分類</th>${Object.values(STATUS).map(x => `<th class="r">${x}</th>`).join("")}<th class="r">合計</th></tr></thead><tbody>${row("股票", A.filter(t => !t.fund))}${row("長線指數基金／ETF", A.filter(t => t.fund))}</tbody></table></div>
+    <div class="kv">${kv("成交總數", f.length + fx.length)}${Object.entries(CLS_NAME).map(([k, l]) => kv(l + "成交", n(f, x => cf(x) === k))).join("")}${kv("外匯兌換", fx.length)}${cur.map(c => kv(c + " 成交", n(f, x => (x.cur || "USD") === c))).join("")}</div>
+    <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>分類</th>${Object.values(STATUS).map(x => `<th class="r">${x}</th>`).join("")}<th class="r">合計</th></tr></thead><tbody>${Object.entries(CLS_NAME).map(([k, l]) => row(l, A.filter(t => t.cls === k))).join("")}</tbody></table></div>
     <div class="small muted" style="margin-top:8px">港元、歐元交易的盈虧已換算成美元（1 美元 = 7.8 港元；1 歐元 = 1.12645 美元），成交價保留原來貨幣。跨年持倉只計 2026 年內賣出的盈虧，入場價由 IBKR 的已實現盈虧推算，入場日期不詳。${nl ? `另有 ${nl} 筆成交來自其他匯入檔案。` : ""}</div></div></div>
   ${fx.length ? `<div class="card" id="fx-card"><div class="card-h"><h3>外匯兌換（${fx.length}）</h3><span class="small muted">不計入任何交易統計</span></div><div class="card-b tbl-wrap"><table class="tbl"><thead><tr><th>香港時間</th><th>貨幣對</th><th>買賣</th><th class="r">數量</th><th class="r">匯率</th><th class="r">佣金</th></tr></thead><tbody>${fx.slice().sort((a, b) => a.t < b.t ? 1 : -1).map(x => `<tr><td>${esc(x.t.slice(0, 16).replace("T", " "))}</td><td>${esc(x.s)}</td><td>${x.side === "B" ? "買" : "賣"}</td><td class="r">${x.q}</td><td class="r">${x.p}</td><td class="r">${x.c ? x.c.toFixed(2) + " HKD" : "—"}</td></tr>`).join("")}</tbody></table></div></div>` : ""}`;
 }
@@ -1799,7 +1860,7 @@ function pageTrades(c, banner) {
     <span class="row log-act" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn" id="au-rv" title="一筆接一筆處理自動建議">快速複核 (${nReview})</button><button class="btn more-btn" id="lg-more" aria-expanded="false">更多</button><button class="btn ghost lg-x" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn lg-x" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn lg-x" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn lg-x" id="csv-btn">Export CSV</button></span></div>
     <div class="card-b row" style="gap:8px;flex-wrap:wrap;padding-bottom:0"><span class="small muted">持倉狀態</span><div class="seg" id="st-f">${[["", `全部 (${Object.values(sts).reduce((a, b) => a + b, 0)})`], ...Object.entries(STATUS).filter(([k]) => sts[k]).map(([k, l]) => [k, `${l} (${sts[k]})`])].map(([v, l]) => `<button data-s="${v}" class="${(App.stF || "") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="card-b tbl-wrap">${tradeTable(trades, ["date", "time", "symbol", "side", "qty", "entry", "exit", "points", "r", "net", "dur", "setup", "mistakes", "grade", "plan"], true)}</div></div>`;
-  c.insertAdjacentHTML("beforeend", ibkrCards());
+  c.insertAdjacentHTML("beforeend", acctCard() + clsCard() + ibkrCards()); bindCls(c);
   $$("#st-f button", c).forEach(b => b.onclick = () => { App.stF = b.dataset.s; render(); });
   $$("#lf button", c).forEach(b => b.onclick = () => { App.logFilter = b.dataset.v; render(); });
   $$("[data-sort]", c).forEach(th => th.onclick = () => { const k = th.dataset.sort; App.sort = { key: k, dir: App.sort.key === k ? -App.sort.dir : -1 }; render(); });
@@ -2419,7 +2480,7 @@ function openTrade(id, list) {
     <button class="icon-btn" id="tr-prev" ${idx <= 0 ? "disabled" : ""} aria-label="Previous trade">‹</button><button class="icon-btn" id="tr-next" ${idx < 0 || idx >= App.drawerList.length - 1 ? "disabled" : ""} aria-label="Next trade">›</button><button class="icon-btn" onclick="closeDrawer()" aria-label="Close">✕</button></div>
   ${AutoReview.reviewTop(t)}
   <div class="drawer-b">
-    <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "未平倉" : fmt$(t.net)}</div>${t.open && t.exitQty > 0 ? `<div class="small muted">已平倉 ${+t.exitQty.toFixed(4)} 股，已實現 ${fmt$(t.gross)}（未扣佣金）；仍持有 ${+(t.entryQty - t.exitQty).toFixed(4)} 股。之後如有加倉，平均入場價會變，每股盈虧只計已賣出的部分</div>` : ""}${t.cur && t.cur !== "USD" ? `<div class="small muted">價格為 ${esc(t.cur)}，盈虧已換算成美元</div>` : ""}${t.cross ? `<div class="small muted">2026 年前已持有，入場日期不詳；平均入場價由 IBKR 的已實現盈虧推算。</div>` : ""}</div>
+    <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "未平倉" : fmt$(t.net)}</div>${t.open && t.exitQty > 0 ? `<div class="small muted">已平倉 ${+t.exitQty.toFixed(4)} 股，已實現 ${fmt$(realizedOf(t))}${t.rp !== null && t.rp !== undefined ? "（IBKR 數字，已扣費用）" : "（未扣佣金）"}；仍持有 ${+(t.entryQty - t.exitQty).toFixed(4)} 股。之後如有加倉，平均入場價會變，每股盈虧和毛盈虧只計已賣出的部分，按先買先賣計，IBKR 的成本計法可能不同</div>` : ""}${t.cur && t.cur !== "USD" ? `<div class="small muted">價格為 ${esc(t.cur)}，盈虧已換算成美元</div>` : ""}${t.cross ? `<div class="small muted">2026 年前已持有，入場日期不詳；平均入場價由 IBKR 的已實現盈虧推算。</div>` : ""}</div>
     <div class="kv">
       <div><div class="k">Points</div><div class="v ${plClass(t.points)}">${fmtPts(t.points)}</div></div>
       <div><div class="k">R-multiple</div><div class="v ${plClass(t.r)}">${fmtR(t.r)}</div></div>
@@ -2444,6 +2505,7 @@ function openTrade(id, list) {
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Chart screenshot</span><div class="shot" id="tr-shot" tabindex="0">Loading…</div><input type="file" id="tr-shot-file" accept="image/*" hidden></div>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Executions</span><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Side</th><th class="r">Qty</th><th class="r">Price</th><th>Order #</th></tr></thead><tbody>
       ${t.fills.map(f => `<tr><td style="white-space:nowrap">${f.t.slice(5, 10)} ${timeOf(f.t)}</td><td>${f.side === "B" ? "Buy" : "Sell"}</td><td class="r">${f.q}</td><td class="r">${fmtNum(f.p)}</td><td class="muted">${esc(f.o)}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="small" style="font-weight:600;color:var(--text-2)">統計分類</span>${clsSelect(t.symbol, t.cls)}<span class="small muted">會套用到 ${esc(t.symbol)} 的全部交易</span></div>
     <div class="row"><span class="spacer"></span><button class="btn danger" id="tr-del">Delete trade</button></div>
   </div>${AutoReview.reviewFoot(t)}`;
   $("#drawer .drawer-b").scrollTop = keepTop;
@@ -2458,6 +2520,7 @@ function openTrade(id, list) {
   $$("[data-fol]").forEach(b => b.onclick = () => { const v = b.dataset.fol === "1"; const nv = a.followed === v ? null : v; saveAnn(t, { followed: nv }, true); recomputeSoft(); openTrade(t.id); });
   $("#tr-grade").onchange = e => { saveAnn(t, { grade: e.target.value || null, rating: null }, true); recomputeSoft(); };
   $$("[data-mis]").forEach(ch => ch.onclick = () => { ch.classList.toggle("on"); saveAnn(t, { mistakes: $$("[data-mis].on").map(x => x.dataset.mis) }); after(); });
+  $("#drawer [data-cls]").onchange = e => { setClass(t.symbol, e.target.value); if (App.trades.some(x => x.id === t.id)) openTrade(t.id); else closeDrawer(); };
   $("#tr-emo").onchange = e => { saveAnn(t, { emotion: e.target.value || null }); after(); };
   $("#tr-notes").oninput = e => saveAnn(t, { notes: e.target.value });
   const del = $("#tr-del"); del.onclick = () => {
