@@ -360,7 +360,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .btn.small{padding:4px 10px;font-size:12.5px}
 .stop-box{border:1px solid var(--border);border-radius:12px;padding:12px 14px}
 .side-tag{white-space:nowrap;flex:none}
-.more-btn{display:none}
+.st-tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;white-space:nowrap;background:var(--accent-soft);color:var(--accent)}.st-cross{background:var(--loss-bg);color:var(--loss)}.more-btn{display:none}
 #cloud-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--side-text)}
 #cloud-out{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:7px;padding:5px 12px;cursor:pointer;white-space:nowrap}
 .wk-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wk-nav b{font-size:16px}
@@ -370,7 +370,8 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
   .more-btn{display:inline-flex}
   .filters{display:grid;grid-template-columns:1fr auto;width:100%}.filters:not(.open)>#f-account,.filters:not(.open)>#f-symbol,.filters:not(.open)>#f-setup{display:none}.filters>.inp{order:2}.filters.open>#f-account,.filters.open>#f-symbol,.filters.open>#f-setup{order:3;grid-column:1/-1}
   .kpi:has(.wl-bar){flex-direction:column;align-items:stretch}.kpi .wl-bar{width:100%}
-  .topbar .filters{order:9}.topbar h1{flex:1}
+  .topbar .filters{order:9}.topbar h1{flex:1;white-space:nowrap}.topbar #f-cat{order:8;flex:1 0 100%}
+  .drawer-h{flex-wrap:wrap;padding:12px 14px}.drawer-h>.muted{order:9;flex:1 0 100%}
   .card-h:has(>.log-act){flex-direction:column;align-items:stretch}.content .card-h>.seg{align-self:flex-start}
   .log-act:not(.open)>.lg-x{display:none}
   .content .card-h>.seg{overflow-x:auto;flex-wrap:nowrap;max-width:100%}.content .card-h>.seg button{white-space:nowrap;flex:none}
@@ -657,6 +658,54 @@ const Core = (() => {
     return out;
   }
 
+  /* ---------- IBKR 連接資料（逐筆成交，每筆有唯一 trade_id） ---------- */
+  const FUND_RX = /\bETFS?\b|\bETN\b|ISHARES|PROSHARES|MICROSECTORS|\b3X\b|^VANG(UARD)? |TRACKER FUND|INDE(X)?$|\bIDX\b/i;
+  const FUND_SYMS = new Set("VOO,QQQ,QQQM,QQQE,QQEW,TQQQ,SQQQ,SPY,SPYM,SPYL,VUAA,RSP,IWM,DIA,SMH,SOXX,SOXL,IGV,IBB,ARKG,ARKK,BUG,COPX,DRAM,FNGU,GDX,GDXU,UGL,GLD,SLV,2800,7226".split(","));
+  const isFund = f => f.fund === 1 || (f.fund === undefined && FUND_SYMS.has(f.s));
+  // 換算成美元，只用於盈虧、佣金合計；成交價一律保留原來貨幣
+  const FX_USD = { USD: 1, HKD: 1 / 7.8, EUR: 1.12645 };
+  function zoned(iso, tz) {
+    const p = {}; new Intl.DateTimeFormat("en-CA", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(iso)).forEach(x => p[x.type] = x.value);
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}.000`;
+  }
+  const isConnJSON = t => { const h = String(t).replace(/^\uFEFF/, "").trimStart().slice(0, 4000); return /^[\[{]/.test(h) && /"trade_id"/.test(h); };
+  /** 把 IBKR 逐筆成交併入現有成交：已有的 trade_id 略過；舊 CSV 的同一張單會被取代（沿用舊編號，覆盤和標籤不會丟失）。 */
+  function mergeIbkr(existing, rows, opts = {}) {
+    const have = new Set(existing.map(f => f.x).filter(Boolean)), haveFx = new Set((opts.fx || []).map(x => x.x)), seen = new Set();
+    const out = { total: 0, dup: 0, bad: 0, upgraded: 0, fills: [], fx: [], removed: [], unmatched: 0, account: "IBKR" };
+    const orders = new Map();
+    rows.forEach((r, i) => {
+      out.total++;
+      const id = r && r.trade_id, side = r && /^b/i.test(r.side) ? "B" : r && /^s/i.test(r.side) ? "S" : null;
+      if (!id || !side || !(+r.size > 0) || !(+r.price > 0) || isNaN(Date.parse(r.trade_time))) { out.bad++; return; }
+      if (seen.has(id) || have.has(id) || haveFx.has(id)) { out.dup++; return; }
+      seen.add(id);
+      if (r.sec_type === "CASH") { out.fx.push({ x: id, s: r.symbol, side, q: +r.size, p: +r.price, t: zoned(r.trade_time, "Asia/Hong_Kong"), cur: r.currency, net: +r.net_amount || 0, c: +r.commission || 0 }); return; }
+      if (r.sec_type !== "STK") { out.bad++; return; }
+      const et = zoned(r.trade_time, "America/New_York"), t = r.currency === "HKD" ? zoned(r.trade_time, "Asia/Hong_Kong") : et;
+      const f = { k: hash("ibkr|" + id), a: "", s: String(r.symbol).toUpperCase().replace(/\s+/g, ""), side, q: +r.size, p: +r.price, t, o: String(r.order_id || ""), c: Math.abs(+r.commission || 0), x: id, rp: +r.realized_pnl || 0, fund: FUND_RX.test(r.company_name || "") ? 1 : 0, _u: Date.parse(r.trade_time), _i: i };
+      if (r.currency && r.currency !== "USD") f.cur = r.currency; if (et !== t) f.et = et;
+      const ok = f.s + "|" + side + "|" + f.o; (orders.get(ok) || orders.set(ok, []).get(ok)).push(f);
+    });
+    // 來源是最新在先；同一秒的成交按原次序倒轉
+    const byTime = (a, b) => a._u - b._u || (a._oi !== undefined && b._oi !== undefined && a._oi - b._oi) || b._i - a._i;
+    const old = existing.filter(f => !f.x), idx = {}, used = new Set(), acct = {};
+    old.forEach(f => (idx[f.s + "|" + f.side] = idx[f.s + "|" + f.side] || []).push(f));
+    const match = fs => {
+      const q = fs.reduce((a, f) => a + f.q, 0), p = fs.reduce((a, f) => a + f.q * f.p, 0) / q;
+      const ts = fs.map(f => Date.parse(f.et || f.t));
+      return (idx[fs[0].s + "|" + fs[0].side] || []).find(e => !used.has(e.k) && Math.abs(e.q - q) < 1e-6 && Math.abs(e.p - p) <= Math.max(0.0051, p * 1e-5) && ts.some(t => Math.abs(t - Date.parse(e.t)) <= 120000));
+    };
+    const adopt = (fs, e) => { used.add(e.k); fs[0].k = e.k; const oi = old.indexOf(e); fs.forEach(f => { f.a = e.a; f._oi = oi; }); acct[e.a] = (acct[e.a] || 0) + 1; out.removed.push(e.k); out.upgraded++; };
+    const single = [];
+    for (const fs of orders.values()) { fs.sort(byTime); const e = match(fs); if (e) adopt(fs, e); else single.push(fs); }
+    for (const fs of single) if (fs.length > 1) for (const f of fs) { const e = match([f]); if (e) adopt([f], e); }
+    out.account = Object.keys(acct).sort((a, b) => acct[b] - acct[a])[0] || (existing.find(f => f.x) || {}).a || opts.account || "IBKR";
+    out.fills = [...orders.values()].flat().sort(byTime).map(({ _u, _i, _oi, ...f }) => ({ ...f, a: f.a || out.account }));
+    if (out.fills.length) { const lo = out.fills[0].t, hi = out.fills[out.fills.length - 1].t; out.unmatched = old.filter(f => !used.has(f.k) && f.t >= lo && f.t <= hi && f.a === out.account).length; }
+    return out;
+  }
+
   /* ---------- Build trades (flat-to-flat, FIFO) ---------- */
   function buildTrades(fills, settings = {}) {
     const groups = {};
@@ -668,17 +717,19 @@ const Core = (() => {
     for (const list of Object.values(groups)) {
       list.sort((x, y) => (x.t < y.t ? -1 : x.t > y.t ? 1 : x._i - y._i));
       let cur = null, pos = 0, lots = [];
-      const pv = pointValue(list[0].s, settings.instruments);
+      const cur0 = (list.find(f => f.cur) || {}).cur || "USD", fx = FX_USD[cur0] || 1, fund = list.some(isFund);
+      const pv = pointValue(list[0].s, settings.instruments) * fx;
       const start = (f, dir) => {
         cur = {
           account: f.a, symbol: f.s, root: rootOf(f.s), dir, side: dir > 0 ? "Long" : "Short",
           entryTime: f.t, exitTime: null, fills: [], entryQty: 0, entryNotional: 0,
-          exitQty: 0, exitNotional: 0, gross: 0, maxPos: 0, commImported: null, pv, firstKey: f.k
+          exitQty: 0, exitNotional: 0, gross: 0, maxPos: 0, commImported: null, pv, firstKey: f.k, cur: cur0, fx, fund
         };
       };
       const addFillPart = (f, qty, isEntry) => {
-        cur.fills.push({ side: f.side, q: qty, p: f.p, t: f.t, o: f.o, k: f.k });
-        if (f.c !== null && f.c !== undefined) cur.commImported = (cur.commImported || 0) + f.c * (qty / f.q);
+        cur.fills.push({ side: f.side, q: qty, p: f.p, t: f.t, o: f.o, k: f.k, x: f.x });
+        if (!isEntry) cur.rp = f.x && cur.rp !== null ? (cur.rp || 0) + (f.rp || 0) * fx * (qty / f.q) : null;
+        if (f.c !== null && f.c !== undefined) cur.commImported = (cur.commImported || 0) + f.c * fx * (qty / f.q);
         if (isEntry) { cur.entryQty += qty; cur.entryNotional += qty * f.p; }
         else { cur.exitQty += qty; cur.exitNotional += qty * f.p; cur.exitTime = f.t; }
       };
@@ -687,15 +738,27 @@ const Core = (() => {
         t.qty = t.maxPos;
         t.entry = t.entryNotional / t.entryQty;
         t.exit = t.exitQty ? t.exitNotional / t.exitQty : null;
-        t.points = t.exit !== null ? (t.exit - t.entry) * t.dir : 0;
+        // 部分平倉後可能再加倉，全部買入的平均價不能代表已賣出的部分 → 用已實現盈虧計
+        t.points = t.exit === null ? 0 : t.open ? t.gross / (t.exitQty * t.pv) : (t.exit - t.entry) * t.dir;
         t.closedQty = t.exitQty;
         t.id = hash(t.account + "|" + t.symbol + "|" + t.firstKey);
+        // IBKR 的已實現盈虧已包括所有收費（例如港股印花稅），以它為準
+        if (!t.open && t.rp !== null && t.rp !== undefined && t.fills.every(f => f.x)) t.commImported = t.gross - t.rp;
         t.date = t.entryTime.slice(0, 10);
+        t.status = t.cross ? "cross" : !t.open ? "full" : t.exitQty > 0 ? "partial" : "open";
         t.duration = t.exitTime ? (Date.parse(t.exitTime) - Date.parse(t.entryTime)) / 1000 : 0;
         trades.push(t);
       };
+      // 跨年持倉：帳面沒有持倉，但 IBKR 說這筆成交已實現盈虧 → 平掉的是資料開始前買入的股票，不是新開倉
+      const cross = f => {
+        const dir = f.side === "B" ? -1 : 1, g = f.rp * fx + (f.c || 0) * fx, basis = f.p - dir * (g / pv) / f.q;
+        if (!cur) { start(f, dir); cur.cross = true; }
+        addFillPart(f, f.q, false); cur.gross += g; cur.entryQty += f.q; cur.entryNotional += f.q * basis; cur.maxPos += f.q;
+      };
       for (const f of list) {
         const dir = f.side === "B" ? 1 : -1;
+        if (pos === 0 && Math.abs(f.rp || 0) > 1e-9 && (!cur || cur.dir === -dir)) { cross(f); continue; }
+        if (cur && cur.cross) { finish(); cur = null; }
         let q = f.q;
         if (pos === 0) { start(f, dir); }
         if (Math.sign(pos) === dir || pos === 0) {
@@ -730,7 +793,7 @@ const Core = (() => {
           }
         }
       }
-      if (cur) { cur.open = true; finish(); }
+      if (cur) { if (!cur.cross) cur.open = true; finish(); }
     }
     trades.sort((a, b) => (a.entryTime < b.entryTime ? -1 : 1));
     return trades;
@@ -762,7 +825,7 @@ const Core = (() => {
   function stats(trades) {
     const closed = trades.filter(t => !t.open);
     const s = {
-      count: closed.length, net: 0, gross: 0, commission: 0, wins: 0, losses: 0, be: 0,
+      count: closed.length, hW: 0, hL: 0, net: 0, gross: 0, commission: 0, wins: 0, losses: 0, be: 0,
       sumWin: 0, sumLoss: 0, largestWin: 0, largestLoss: 0, maxConsW: 0, maxConsL: 0,
       holdWin: 0, holdLoss: 0, maxDD: 0, peak: 0, contracts: 0, rSum: 0, rCount: 0,
       followed: 0, broken: 0, longs: 0, shorts: 0
@@ -772,10 +835,10 @@ const Core = (() => {
       s.net += t.net; s.gross += t.gross; s.commission += t.commission; s.contracts += t.closedQty;
       if (t.dir > 0) s.longs++; else s.shorts++;
       if (t.net > 0) {
-        s.wins++; s.sumWin += t.net; s.largestWin = Math.max(s.largestWin, t.net); s.holdWin += t.duration;
+        s.wins++; s.sumWin += t.net; s.largestWin = Math.max(s.largestWin, t.net); if (!t.cross) { s.holdWin += t.duration; s.hW++; }
         cw++; cl = 0; s.maxConsW = Math.max(s.maxConsW, cw);
       } else if (t.net < 0) {
-        s.losses++; s.sumLoss += t.net; s.largestLoss = Math.min(s.largestLoss, t.net); s.holdLoss += t.duration;
+        s.losses++; s.sumLoss += t.net; s.largestLoss = Math.min(s.largestLoss, t.net); if (!t.cross) { s.holdLoss += t.duration; s.hL++; }
         cl++; cw = 0; s.maxConsL = Math.max(s.maxConsL, cl);
       } else { s.be++; }
       eq += t.net; s.peak = Math.max(s.peak, eq); s.maxDD = Math.min(s.maxDD, eq - s.peak);
@@ -790,8 +853,8 @@ const Core = (() => {
     s.wlRatio = s.avgLoss ? s.avgWin / Math.abs(s.avgLoss) : (s.avgWin ? Infinity : 0);
     s.pf = s.sumLoss ? s.sumWin / Math.abs(s.sumLoss) : (s.sumWin ? Infinity : 0);
     s.expectancy = s.count ? s.net / s.count : 0;
-    s.avgHoldWin = s.wins ? s.holdWin / s.wins : 0;
-    s.avgHoldLoss = s.losses ? s.holdLoss / s.losses : 0;
+    s.avgHoldWin = s.hW ? s.holdWin / s.hW : 0;
+    s.avgHoldLoss = s.hL ? s.holdLoss / s.hL : 0;
     s.avgR = s.rCount ? s.rSum / s.rCount : null;
     s.discipline = (s.followed + s.broken) ? s.followed / (s.followed + s.broken) : null;
     // day stats
@@ -824,7 +887,7 @@ const Core = (() => {
     return { parts, score };
   }
 
-  return { parseCSV, importFills, buildTrades, enrich, stats, edgeScore, rootOf, pointValue, parseTime, hash, POINT_VALUES, mapHeaders, num };
+  return { mergeIbkr, isConnJSON, isFund, FX_USD, parseCSV, importFills, buildTrades, enrich, stats, edgeScore, rootOf, pointValue, parseTime, hash, POINT_VALUES, mapHeaders, num };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 
@@ -1236,6 +1299,16 @@ function avgGrade(trades) {
 const gradeCls = g => !g ? "" : g[0] === "A" ? "gA" : "gB";
 
 /* ---------- Derive ---------- */
+/* 分類：股票、長線指數基金／ETF 分開統計 */
+const CATS = [["stock", "股票"], ["fund", "長線指數基金／ETF"], ["all", "全部"]];
+const STATUS = { full: "完整交易", partial: "部分平倉", open: "未平倉", cross: "跨年持倉" };
+function deriveTrades(s) {
+  const built = Core.buildTrades(App.fills, s);
+  for (const t of built) if (t.cross && App.annMap[t.id] && App.annMap[t.id].auto) { const { auto, ...rest } = App.annMap[t.id]; App.annMap[t.id] = rest; }   // 入場在資料之前，自動判斷不適用
+  App.allTrades = Core.enrich(built, s, App.annMap).map(t => ({ ...t, gradeV: GRADE_VAL[gradeOf(t.ann)] || null }));
+  const c = App.filters.cat || "stock";
+  App.trades = c === "all" ? App.allTrades : App.allTrades.filter(t => t.fund === (c === "fund"));
+}
 function recompute() {
   const days = Store.state.days;
   const fills = [], annMap = {};
@@ -1246,7 +1319,7 @@ function recompute() {
   }
   App.fills = fills; App.annMap = annMap;
   const s = settings();
-  App.trades = Core.enrich(Core.buildTrades(fills, s), s, annMap).map(t => ({ ...t, gradeV: GRADE_VAL[gradeOf(t.ann)] || null }));
+  deriveTrades(s);
   document.documentElement.dataset.theme = s.theme === "dark" ? "dark" : "light";
   render();
 }
@@ -1392,7 +1465,9 @@ function renderTopbar(title, showFilters = true) {
   const accounts = [...new Set(App.trades.map(t => t.account))].sort();
   const roots = [...new Set(App.trades.map(t => t.root))].sort();
   const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
+  const catSel = App.allTrades && App.allTrades.some(t => t.fund) ? `<select class="sel" id="f-cat" aria-label="交易分類">${CATS.map(([v, l]) => opt(v, l, f.cat || "stock")).join("")}</select>` : "";
   $("#topbar").innerHTML = `<button class="mnav-btn" aria-label="Open menu" onclick="mnavOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>${title}</h1>
+    ${["config", "playbook"].includes(App.route) || folderOf(App.route) ? "" : catSel}
     ${showFilters ? `<div class="filters ${App.fOpen ? "open" : ""}">
       <select class="sel" id="f-range" aria-label="Date range">
         ${[["all", "All time"], ["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["ytd", "Year to date"], ["custom", "Custom range"]].map(([v, l]) => opt(v, l, f.range)).join("")}
@@ -1406,6 +1481,7 @@ function renderTopbar(title, showFilters = true) {
     <button class="icon-btn" id="snap-btn" title="Screenshot this page (without the side menu)" aria-label="Screenshot this page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
     <button class="icon-btn" id="theme-btn" title="Toggle dark mode" aria-label="Toggle dark mode">${s.theme === "dark" ? "☀" : "☾"}</button>`;
   const bind = (id, key) => { const el = $("#" + id); if (el) el.onchange = () => { App.filters[key] = el.value; persistFilters(); render(); }; };
+  { const el = $("#f-cat"); if (el) el.onchange = () => { App.filters.cat = el.value; App.filters.symbol = "all"; persistFilters(); recompute(); }; }
   bind("f-range", "range"); bind("f-from", "from");
   { const r = $("#f-range"); if (r) { const ob = r.onchange; r.onchange = () => { if (r.value === "month" || r.value === "lastmonth") { const d = new Date(); if (r.value === "lastmonth") d.setDate(0); App.calMonth = isoD(d).slice(0, 7); } ob(); }; } } bind("f-to", "to"); bind("f-account", "account"); bind("f-symbol", "symbol"); bind("f-setup", "setup");
   const fm = $("#f-more"); if (fm) fm.onclick = () => { App.fOpen = !App.fOpen; render(); };
@@ -1431,6 +1507,9 @@ function renderInner() {
   renderTopbar(title, !fold && !["config", "playbook", "weekly"].includes(r));
   if (fold) { pageFolder($("#content"), fold); return; }
   const banner = hasSample() ? `<div class="banner"><span>You're looking at <b>sample data</b>. Import your own trades whenever you're ready.</span><span class="spacer"></span><button class="btn" onclick="removeSample()">Remove sample data</button></div>` : "";
+  if (!App.trades.length && App.allTrades && App.allTrades.length && ["dashboard", "journal", "trades", "weekly", "reports", "progress"].includes(r)) {
+    c.innerHTML = banner + `<div class="card empty"><h2>這個分類沒有交易</h2><p>請在頁頂改選其他分類。</p></div>`; return;
+  }
   if (!App.trades.length && ["dashboard", "journal", "trades", "weekly", "reports", "progress"].includes(r)) {
     c.innerHTML = banner + `<div class="card empty"><h2>Import your first trades</h2><p>Export your trade history from your trading platform as a CSV — Rithmic, NinjaTrader, Tradovate, TopstepX, thinkorswim and most others work — and drop it in. Your dashboard, calendar and reports build themselves from there.</p><div class="row" style="justify-content:center"><button class="btn primary" onclick="openImport()">Import trades</button><button class="btn" onclick="loadSample()">Explore with sample data</button></div><p class="small muted" style="margin-top:14px">Everything you add is stored privately in this browser. Nothing is uploaded.</p></div>`;
     return;
@@ -1551,16 +1630,16 @@ function bindCalendar(c) {
 const COLS = {
   date: ["Date", t => fmtDateShort(t.date), "date"],
   time: ["Open", t => timeOf(t.entryTime), "entryTime"],
-  symbol: ["Symbol", t => esc(t.symbol), "symbol"],
+  symbol: ["Symbol", t => esc(t.symbol) + (t.cur && t.cur !== "USD" ? ` <span class="muted small">${esc(t.cur)}</span>` : "") + (t.status !== "full" ? ` <span class="st-tag st-${t.status}">${STATUS[t.status]}</span>` : ""), "symbol"],
   side: ["Side", t => `<span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.dir > 0 ? "做多" : "做空"}</span>`, "dir"],
   qty: ["Qty", t => t.qty, "qty", "r"],
   entry: ["Entry", t => fmtNum(t.entry), "entry", "r"],
   exit: ["Exit", t => t.exit !== null ? fmtNum(t.exit) : "open", "exit", "r"],
   points: ["Points", t => `<span class="${plClass(t.points)}">${fmtPts(t.points)}</span>`, "points", "r"],
   r: ["R", t => `<span class="${plClass(t.r)}">${fmtR(t.r)}</span>`, "r", "r"],
-  net: ["Net P&L", t => t.open ? '<span class="muted">open</span>' : `<b class="${plClass(t.net)}">${fmt$(t.net)}</b>`, "net", "r"],
+  net: ["Net P&L", t => t.open ? (t.exitQty > 0 ? `<span class="muted small">已實現 ${fmt$(t.gross)}</span>` : '<span class="muted">open</span>') : `<b class="${plClass(t.net)}">${fmt$(t.net)}</b>`, "net", "r"],
   netR: ["Net R", t => t.open ? '<span class="muted">open</span>' : t.r === null || t.r === undefined ? '<span class="muted" title="No initial risk set">—</span>' : `<b class="${plClass(t.r)}">${fmtR(t.r)}</b>`, "r", "r"],
-  dur: ["Duration", t => fmtDur(t.duration), "duration", "r"],
+  dur: ["Duration", t => t.cross ? "—" : fmtDur(t.duration), "duration", "r"],
   setup: ["Setup", t => t.ann.setup ? `<span class="chip">${esc(setupName(t.ann.setup))}</span>` : '<span class="muted">—</span>', null],
   mistakes: ["Mistakes", t => (t.ann.mistakes || []).map(m => `<span class="chip m">${esc(m)}</span>`).join("") || '<span class="muted">—</span>', null],
   grade: ["Grade", t => gradeOf(t.ann) ? `<span class="grade ${gradeCls(gradeOf(t.ann))}">${gradeOf(t.ann)}</span>` : '<span class="muted">—</span>', "gradeV"],
@@ -1680,6 +1759,18 @@ function bindPremarket(c) {
 }
 
 /* ---------- Trade log ---------- */
+function ibkrCards() {
+  const f = App.fills.filter(x => x.x), fx = settings().ibkrFx || []; if (!f.length) return "";
+  const n = (a, g) => a.filter(g).length, ds = f.map(x => x.t).sort(), A = App.allTrades.filter(t => t.fills.some(x => x.x)), nl = App.fills.length - f.length;
+  const kv = (k, v) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const row = (l, ts) => `<tr><td>${l}</td>${Object.keys(STATUS).map(k => `<td class="r">${n(ts, t => t.status === k)}</td>`).join("")}<td class="r"><b>${ts.length}</b></td></tr>`;
+  const cur = [...new Set(f.map(x => x.cur || "USD"))].sort((a, b) => a === "USD" ? -1 : b === "USD" ? 1 : a < b ? -1 : 1);
+  return `<div class="card" id="ib-card"><div class="card-h"><h3>IBKR 資料核對</h3><span class="small muted">${fmtDate(ds[0].slice(0, 10))} 至 ${fmtDate(ds[ds.length - 1].slice(0, 10))}</span></div><div class="card-b">
+    <div class="kv">${kv("成交總數", f.length + fx.length)}${kv("股票成交", n(f, x => !Core.isFund(x)))}${kv("指數基金／ETF 成交", n(f, Core.isFund))}${kv("外匯兌換", fx.length)}${cur.map(c => kv(c + " 成交", n(f, x => (x.cur || "USD") === c))).join("")}</div>
+    <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>分類</th>${Object.values(STATUS).map(x => `<th class="r">${x}</th>`).join("")}<th class="r">合計</th></tr></thead><tbody>${row("股票", A.filter(t => !t.fund))}${row("長線指數基金／ETF", A.filter(t => t.fund))}</tbody></table></div>
+    <div class="small muted" style="margin-top:8px">港元、歐元交易的盈虧已換算成美元（1 美元 = 7.8 港元；1 歐元 = 1.12645 美元），成交價保留原來貨幣。跨年持倉只計 2026 年內賣出的盈虧，入場價由 IBKR 的已實現盈虧推算，入場日期不詳。${nl ? `另有 ${nl} 筆成交來自其他匯入檔案。` : ""}</div></div></div>
+  ${fx.length ? `<div class="card" id="fx-card"><div class="card-h"><h3>外匯兌換（${fx.length}）</h3><span class="small muted">不計入任何交易統計</span></div><div class="card-b tbl-wrap"><table class="tbl"><thead><tr><th>香港時間</th><th>貨幣對</th><th>買賣</th><th class="r">數量</th><th class="r">匯率</th><th class="r">佣金</th></tr></thead><tbody>${fx.slice().sort((a, b) => a.t < b.t ? 1 : -1).map(x => `<tr><td>${esc(x.t.slice(0, 16).replace("T", " "))}</td><td>${esc(x.s)}</td><td>${x.side === "B" ? "買" : "賣"}</td><td class="r">${x.q}</td><td class="r">${x.p}</td><td class="r">${x.c ? x.c.toFixed(2) + " HKD" : "—"}</td></tr>`).join("")}</tbody></table></div></div>` : ""}`;
+}
 function pageTrades(c, banner) {
   let trades = filtered();
   const lf = App.logFilter;
@@ -1691,6 +1782,9 @@ function pageTrades(c, banner) {
   const noStop = t => !(+t.ann.stop > 0) && !(+t.ann.risk > 0), nStop = filtered().filter(noStop).length;
   if (lf === "nostop") trades = trades.filter(noStop);
   if (lf === "review") trades = trades.filter(t => AutoReview.pending(t));
+  const sts = {}; filtered().forEach(t => sts[t.status] = (sts[t.status] || 0) + 1);
+  if (App.stF && !sts[App.stF]) App.stF = "";
+  if (App.stF) trades = trades.filter(t => t.status === App.stF);
   const { key, dir } = App.sort;
   trades = trades.slice().sort((a, b) => { const x = a[key], y = b[key]; return (x === y ? 0 : x === null ? 1 : y === null ? -1 : x < y ? -1 : 1) * dir; });
   const s = Core.stats(trades);
@@ -1702,7 +1796,10 @@ function pageTrades(c, banner) {
     <div class="card kpi"><div><div class="lbl">Avg R</div><div class="val">${fmtR(s.avgR)}</div></div></div></div>
   <div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"], ["nostop", `未填止蝕價 (${nStop})`], ["review", `待複核 (${nReview})`]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <span class="row log-act" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn" id="au-rv" title="一筆接一筆處理自動建議">快速複核 (${nReview})</button><button class="btn more-btn" id="lg-more" aria-expanded="false">更多</button><button class="btn ghost lg-x" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn lg-x" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn lg-x" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn lg-x" id="csv-btn">Export CSV</button></span></div>
+    <div class="card-b row" style="gap:8px;flex-wrap:wrap;padding-bottom:0"><span class="small muted">持倉狀態</span><div class="seg" id="st-f">${[["", `全部 (${Object.values(sts).reduce((a, b) => a + b, 0)})`], ...Object.entries(STATUS).filter(([k]) => sts[k]).map(([k, l]) => [k, `${l} (${sts[k]})`])].map(([v, l]) => `<button data-s="${v}" class="${(App.stF || "") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="card-b tbl-wrap">${tradeTable(trades, ["date", "time", "symbol", "side", "qty", "entry", "exit", "points", "r", "net", "dur", "setup", "mistakes", "grade", "plan"], true)}</div></div>`;
+  c.insertAdjacentHTML("beforeend", ibkrCards());
+  $$("#st-f button", c).forEach(b => b.onclick = () => { App.stF = b.dataset.s; render(); });
   $$("#lf button", c).forEach(b => b.onclick = () => { App.logFilter = b.dataset.v; render(); });
   $$("[data-sort]", c).forEach(th => th.onclick = () => { const k = th.dataset.sort; App.sort = { key: k, dir: App.sort.key === k ? -App.sort.dir : -1 }; render(); });
   $("#lg-more", c).onclick = e => { const o = e.target.closest(".log-act").classList.toggle("open"); e.target.textContent = o ? "收起" : "更多"; e.target.setAttribute("aria-expanded", o); };
@@ -2019,7 +2116,7 @@ function importSetupTags(text) {
   const setups = settings().setups, byKey = {};
   setups.forEach(s => { byKey[s.id] = s.id; byKey[s.name.trim().toLowerCase()] = s.id; });
   const byId = {}, bySym = {};
-  App.trades.forEach(t => { byId[t.id] = t; bySym[t.symbol + "|" + String(t.entryTime).replace("T", " ").slice(0, 16)] = t; });
+  App.allTrades.forEach(t => { byId[t.id] = t; bySym[t.symbol + "|" + String(t.entryTime).replace("T", " ").slice(0, 16)] = t; });
   const days = {}; let n = 0, kept = 0, nf = 0, bad = 0;
   const findT = r => (iId >= 0 && byId[String(r[iId]).trim()]) || (iSym >= 0 && iTime >= 0 && bySym[String(r[iSym]).trim().toUpperCase() + "|" + String(r[iTime]).trim().replace("T", " ").slice(0, 16)]);
   const conflicts = rows.slice(1).filter(r => { const sv = String(r[iSet] || "").trim(), sid = byKey[sv] || byKey[sv.toLowerCase()], t = sid && findT(r), cur = t && App.annMap[t.id]; return cur && cur.setup && cur.setup !== sid; }).length;
@@ -2145,7 +2242,7 @@ function editSetup(id) {
     saveSetups(id ? cur.map(s => s.id === id ? nx : s) : [...cur, nx]); closeModal(); UI.toast(id ? "Setup saved" : "Setup created");
   };
   const del = $("#su-del"); if (del) del.onclick = () => {
-    const n = App.trades.filter(t => t.ann.setup === id).length;
+    const n = App.allTrades.filter(t => t.ann.setup === id).length;
     if (!del.dataset.armed) { del.dataset.armed = 1; del.textContent = n ? `Delete & untag ${n} trade${n === 1 ? "" : "s"}?` : "Click again to delete"; return; }
     untagSetup(id); saveSetups(settings().setups.filter(s => s.id !== id)); closeModal(); UI.toast("Setup deleted");
   };
@@ -2223,7 +2320,7 @@ function pageConfig(c) {
     </div>
     <div class="card"><div class="card-h"><h3>Your data</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
       <div class="t2 small">${Cloud.user ? "Your journal syncs to your cloud account (" + esc(Cloud.user.email) + "), so it's there on any computer where you log in." : Store.mode === "idb" ? "Your journal is saved privately in this browser — nothing is uploaded anywhere. Export a backup regularly (it includes your screenshots), and use it to move your journal to another computer." : "Storage isn't available here — data will be lost when you close the page. Export a backup."}
-      ${App.fills.length} executions · ${App.trades.length} trades · ${Object.keys(Store.state.days).length} days</div>
+      ${App.fills.length} executions · ${App.allTrades.length} trades · ${Object.keys(Store.state.days).length} days</div>
       <div class="row"><button class="btn" id="cfg-backup">Export backup (JSON)</button><label class="btn">Restore backup<input type="file" id="cfg-restore" accept=".json,application/json" hidden></label><button class="btn" id="cfg-csv">Export trades (CSV)</button></div>
       <div class="row"><input class="inp" id="cfg-del-confirm" placeholder="Type DELETE to wipe all data"><button class="btn danger" id="cfg-del">Delete all data</button></div>
     </div></div>
@@ -2241,12 +2338,12 @@ function pageConfig(c) {
   $("#cfg-emotions", c).onchange = e => { saveSettingsPatch({ emotions: e.target.value.split("\n").map(s => s.trim()).filter(Boolean) }); UI.toast("Saved"); };
   if ($("#cfg-ac", c)) $("#cfg-ac", c).onchange = e => { saveSettingsPatch({ autocorrect: e.target.checked }); UI.toast(e.target.checked ? "Autocorrect on" : "Autocorrect off"); };
   $("#cfg-backup", c).onclick = exportBackup;
-  $("#cfg-csv", c).onclick = () => exportTradesCSV(App.trades);
+  $("#cfg-csv", c).onclick = () => exportTradesCSV(App.allTrades);
   $("#cfg-restore", c).onchange = e => restoreBackup(e.target.files[0]);
   $("#cfg-del", c).onclick = () => {
     if ($("#cfg-del-confirm").value.trim() !== "DELETE") { UI.toast("Type DELETE first"); return; }
     for (const d of Object.keys(Store.state.days)) Store.deleteDay(d);
-    App.trades.forEach(t => Store.saveShot(t.id, null));
+    App.allTrades.forEach(t => Store.saveShot(t.id, null));
     for (const n of Object.keys(Store.state.notes)) Store.deleteNote(n);
     recompute(); UI.toast("All trade data deleted");
   };
@@ -2317,24 +2414,24 @@ function openTrade(id, list) {
   App.drawerTrade = id; App.drawerList = list || App.drawerList || filtered().map(x => x.id);
   const st = settings(), a = App.annMap[t.id] || t.ann || {}, setup = st.setups.find(s => s.id === a.setup);
   const idx = App.drawerList.indexOf(id);
-  $("#drawer").innerHTML = `<div class="drawer-h"><span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.dir > 0 ? "做多" : "做空"}</span><b>${esc(t.symbol)}</b><span class="muted small">${fmtDate(t.date)}</span><span class="spacer"></span>
+  $("#drawer").innerHTML = `<div class="drawer-h"><span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.dir > 0 ? "做多" : "做空"}</span><b>${esc(t.symbol)}</b>${t.status !== "full" ? `<span class="st-tag st-${t.status}">${STATUS[t.status]}</span>` : ""}<span class="muted small">${t.cross ? "賣出 " : ""}${fmtDate(t.date)}</span><span class="spacer"></span>
     <button class="icon-btn" id="tr-prev" ${idx <= 0 ? "disabled" : ""} aria-label="Previous trade">‹</button><button class="icon-btn" id="tr-next" ${idx < 0 || idx >= App.drawerList.length - 1 ? "disabled" : ""} aria-label="Next trade">›</button><button class="icon-btn" onclick="closeDrawer()" aria-label="Close">✕</button></div>
   ${AutoReview.reviewTop(t)}
   <div class="drawer-b">
-    <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "未平倉" : fmt$(t.net)}</div></div>
+    <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "未平倉" : fmt$(t.net)}</div>${t.open && t.exitQty > 0 ? `<div class="small muted">已平倉 ${+t.exitQty.toFixed(4)} 股，已實現 ${fmt$(t.gross)}（未扣佣金）；仍持有 ${+(t.entryQty - t.exitQty).toFixed(4)} 股。之後如有加倉，平均入場價會變，每股盈虧只計已賣出的部分</div>` : ""}${t.cur && t.cur !== "USD" ? `<div class="small muted">價格為 ${esc(t.cur)}，盈虧已換算成美元</div>` : ""}${t.cross ? `<div class="small muted">2026 年前已持有，入場日期不詳；平均入場價由 IBKR 的已實現盈虧推算。</div>` : ""}</div>
     <div class="kv">
       <div><div class="k">Points</div><div class="v ${plClass(t.points)}">${fmtPts(t.points)}</div></div>
       <div><div class="k">R-multiple</div><div class="v ${plClass(t.r)}">${fmtR(t.r)}</div></div>
       <div><div class="k">Contracts</div><div class="v">${t.qty}</div></div>
       <div><div class="k">Avg entry</div><div class="v">${fmtNum(t.entry)}</div></div>
       <div><div class="k">Avg exit</div><div class="v">${t.exit !== null ? fmtNum(t.exit) : "—"}</div></div>
-      <div><div class="k">Duration</div><div class="v">${fmtDur(t.duration)}</div></div>
+      <div><div class="k">Duration</div><div class="v">${t.cross ? "—" : fmtDur(t.duration)}</div></div>
       <div><div class="k">Gross P&L</div><div class="v">${fmt$(t.gross)}</div></div>
       <div><div class="k">Commission</div><div class="v">${fmt$(t.commission)}</div></div>
       <div><div class="k">Account</div><div class="v small">${esc(t.account)}</div></div>
     </div>
     ${AutoReview.chartHtml(keepChart)}
-    ${AutoReview.stopHtml(t)}
+    ${t.cross ? "" : AutoReview.stopHtml(t)}
     <label class="f">Setup<select class="sel" id="tr-setup"><option value="">— Select setup —</option>${visSetups(a.setup).map(s => `<option value="${s.id}" ${s.id === a.setup ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
     ${AutoReview.box(t)}
     ${setup && rulesOf(setup).length ? `<div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Setup rules met</span>${AutoReview.rulesBar(t, a, setup)}${rulesOf(setup).map((r, i) => `<label class="row small" style="gap:8px;font-weight:500;align-items:flex-start"><input type="checkbox" data-rule="${r.id}" ${(a.rules || []).includes(r.id) || (a.rules || []).includes(i) ? "checked" : ""} style="margin-top:3px"> <span>${esc(r.text)}${AutoReview.ruleHintHtml(a, setup, i)}</span></label>`).join("")}</div>` : ""}
@@ -2345,7 +2442,7 @@ function openTrade(id, list) {
     <label class="f">Notes<textarea id="tr-notes" placeholder="Why did I take it? What did I see on the chart? What would I do differently?">${esc(a.notes || "")}</textarea></label>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Chart screenshot</span><div class="shot" id="tr-shot" tabindex="0">Loading…</div><input type="file" id="tr-shot-file" accept="image/*" hidden></div>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Executions</span><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Side</th><th class="r">Qty</th><th class="r">Price</th><th>Order #</th></tr></thead><tbody>
-      ${t.fills.map(f => `<tr><td>${timeOf(f.t)}</td><td>${f.side === "B" ? "Buy" : "Sell"}</td><td class="r">${f.q}</td><td class="r">${fmtNum(f.p)}</td><td class="muted">${esc(f.o)}</td></tr>`).join("")}</tbody></table></div></div>
+      ${t.fills.map(f => `<tr><td style="white-space:nowrap">${f.t.slice(5, 10)} ${timeOf(f.t)}</td><td>${f.side === "B" ? "Buy" : "Sell"}</td><td class="r">${f.q}</td><td class="r">${fmtNum(f.p)}</td><td class="muted">${esc(f.o)}</td></tr>`).join("")}</tbody></table></div></div>
     <div class="row"><span class="spacer"></span><button class="btn danger" id="tr-del">Delete trade</button></div>
   </div>${AutoReview.reviewFoot(t)}`;
   $("#drawer .drawer-b").scrollTop = keepTop;
@@ -2381,7 +2478,7 @@ function openTrade(id, list) {
   App._pasteHandler = e => { if (!App.drawerTrade) return; const it = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/")); if (it) { e.preventDefault(); handle(it.getAsFile()); } };
 }
 let softTimer;
-function recomputeSoft() { clearTimeout(softTimer); softTimer = setTimeout(() => { const s = settings(); App.trades = Core.enrich(Core.buildTrades(App.fills, s), s, App.annMap).map(t => ({ ...t, gradeV: GRADE_VAL[gradeOf(t.ann)] || null })); render(); }, 50); }
+function recomputeSoft() { clearTimeout(softTimer); softTimer = setTimeout(() => { const s = settings(); deriveTrades(s); render(); }, 50); }
 
 function compressImage(file) {
   return new Promise(res => {
@@ -2808,7 +2905,7 @@ function loadSample() {
   // tag the sample trades so every report has something to show
   const st = settings(), mis = st.mistakes;
   const touched = {};
-  App.trades.filter(t => t.account === SAMPLE_ACCT).forEach((t, i) => {
+  App.allTrades.filter(t => t.account === SAMPLE_ACCT).forEach((t, i) => {
     const followed = rnd() < .72;
     const ann = { setup: st.setups.length ? st.setups[i % st.setups.length].id : null, followed, risk: 4, grade: followed ? ["A+", "A", "A-", "B+"][Math.floor(rnd() * 4)] : ["B", "B-"][Math.floor(rnd() * 2)], emotion: st.emotions[Math.floor(rnd() * st.emotions.length)] };
     if (!followed) ann.mistakes = [mis[Math.floor(rnd() * mis.length)]];
@@ -2819,7 +2916,7 @@ function loadSample() {
   App.calMonth = null; recompute(); UI.toast("Sample data loaded — remove it anytime from the banner");
 }
 function removeSample() {
-  const ids = new Set(App.trades.filter(t => t.account === SAMPLE_ACCT).map(t => t.id));
+  const ids = new Set(App.allTrades.filter(t => t.account === SAMPLE_ACCT).map(t => t.id));
   for (const [dt, doc] of Object.entries(Store.state.days)) {
     if (!doc || !(doc.fills || []).some(f => f.a === SAMPLE_ACCT)) continue;
     const nd = JSON.parse(JSON.stringify(doc));
@@ -3233,7 +3330,7 @@ function openImport(tab = "csv") {
   pending = null;
   const open = !App.fills.length || App.guideOpen;
   $("#imp-body").innerHTML = `<details id="guide-d" ${open ? "open" : ""}><summary style="cursor:pointer;font-weight:600">How to import your trades</summary><div id="guide-box">${guideHTML()}</div></details>
-    <div class="drop" id="drop"><b>Drop CSV files here</b><div class="small muted">or click to choose files</div><input type="file" id="imp-file" accept=".csv,.txt,.tsv,text/csv,text/plain" multiple hidden></div>
+    <div class="drop" id="drop"><b>Drop CSV files here</b><div class="small muted">or click to choose files</div><input type="file" id="imp-file" accept=".csv,.txt,.tsv,.json,text/csv,text/plain,application/json" multiple hidden></div>
     <details><summary style="cursor:pointer;font-size:13px" class="t2">Or paste the CSV text</summary><textarea id="imp-paste" placeholder="Paste exported CSV here" style="margin-top:8px;font-family:ui-monospace,monospace;font-size:12px"></textarea><button class="btn" id="imp-paste-go" style="margin-top:8px">Read pasted text</button></details>
     <div class="row"><label class="f" style="flex:1">Account name (optional)<input class="inp" id="imp-acct" placeholder="Use the account from the file"></label>
       <label class="f" id="imp-date-wrap" style="flex:1;display:none">Trade date (file has times only)<input type="date" class="inp" id="imp-date" value="${isoD(new Date())}"></label></div>
@@ -3284,7 +3381,26 @@ function mappingUI(src, r, banner) {
   };
   draw();
 }
+/* IBKR 逐筆成交（JSON，含 trade_id） */
+function analyzeConn(src) {
+  pending = null; const pv = $("#imp-preview"); let rows;
+  try { const j = JSON.parse(src.text.replace(/^\uFEFF/, "")); rows = Array.isArray(j) ? j : j.trades; if (!Array.isArray(rows)) throw 0; } catch { pv.innerHTML = `<div class="banner">讀不到這個 IBKR 檔案，內容可能不完整。</div>`; return; }
+  const m = Core.mergeIbkr(App.fills, rows, { fx: settings().ibkrFx || [] }), add = m.fills.length + m.fx.length, kv = (k, v) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  pv.innerHTML = `<div class="kv">${kv("檔案成交", m.total)}${kv("新增", add)}${kv("已匯入過", m.dup)}${kv("取代舊記錄", m.upgraded)}${kv("外匯兌換", m.fx.length)}${kv("讀不到", m.bad)}</div>
+    ${m.upgraded ? `<div class="small muted">舊 CSV 的同一張單會換成逐筆成交，不會重複計算；你的覆盤和標籤會保留。</div>` : ""}
+    ${m.unmatched ? `<div class="banner"><span>有 ${m.unmatched} 筆舊成交在新檔案找不到對應，會保留。匯入後請檢查是否重複。</span></div>` : ""}
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="imp-go" ${add ? "" : "disabled"}>${add ? `匯入 ${add} 筆成交` : "沒有新成交"}</button></div>`;
+  $("#imp-go").onclick = () => { applyConn(m); closeModal(); recompute(); UI.toast(`已匯入 ${add} 筆成交`); if (m.fills.length && AutoReview.hasKey()) setTimeout(() => AutoReview.run(), 1200); };
+}
+function applyConn(m) {
+  const rm = new Set(m.removed), touch = {}, docOf = d => touch[d] = touch[d] || JSON.parse(JSON.stringify(dayDoc(d)));
+  for (const [d, doc] of Object.entries(Store.state.days)) if (doc && (doc.fills || []).some(f => rm.has(f.k))) { const x = docOf(d); x.fills = x.fills.filter(f => !rm.has(f.k)); }
+  m.fills.forEach(f => { const x = docOf(f.t.slice(0, 10)); x.fills = [...(x.fills || []), f]; });
+  for (const [d, doc] of Object.entries(touch)) { doc.journal = doc.journal || {}; doc.ann = doc.ann || {}; Store.saveDay(d, doc); }
+  if (m.fx.length) Store.saveSettings({ ...settings(), ibkrFx: [...(settings().ibkrFx || []), ...m.fx] });
+}
 function analyze(sources, manualBySource = {}) {
+  { const js = sources.find(x => Core.isConnJSON(x.text)); if (js) return analyzeConn(js); }
   const base = { accountOverride: $("#imp-acct").value.trim() || null, fallbackDate: $("#imp-date").value, saved: settings().colMaps || {} };
   const manual = { ...((pending && pending.manual) || {}), ...manualBySource };
   let fills = [], warnings = [], needsDate = false, mapNeeded = null, skipped = 0; const results = [];
@@ -3308,7 +3424,9 @@ function analyze(sources, manualBySource = {}) {
   // 內容比對：同一股票、方向、數量、價格，時間相差 60 秒內 = 疑似重複（例如同一批交易用另一種格式匯出）
   const nk = f => [f.s, f.side, +f.q, (+f.p).toFixed(4)].join("|"), near = {};
   for (const f of App.fills) (near[nk(f)] = near[nk(f)] || []).push(f);
-  const isSusp = f => (near[nk(f)] || []).some(e => (e.a === f.a || e.a === "Default" || f.a === "Default") && Math.abs(Date.parse(e.t) - Date.parse(f.t)) <= 60000);
+  // 逐筆成交按同一張單合計，才可以和 CSV（每張單一行）比對
+  { const g = {}; for (const f of App.fills) if (f.x && f.o) { const k = f.s + "|" + f.side + "|" + f.o, o = g[k] = g[k] || { a: f.a, s: f.s, side: f.side, q: 0, v: 0, t: f.et || f.t }; o.q += f.q; o.v += f.q * f.p; } App._ordAgg = {}; for (const o of Object.values(g)) (App._ordAgg[o.s + "|" + o.side] = App._ordAgg[o.s + "|" + o.side] || []).push({ ...o, p: o.v / o.q }); }
+  const isSusp = f => (App._ordAgg[f.s + "|" + f.side] || []).some(o => Math.abs(o.q - f.q) < 1e-6 && Math.abs(o.p - f.p) <= Math.max(0.0051, o.p * 1e-5) && Math.abs(Date.parse(o.t) - Date.parse(f.t)) <= 120000) || (near[nk(f)] || []).some(e => (e.a === f.a || e.a === "Default" || f.a === "Default") && Math.abs(Date.parse(e.t) - Date.parse(f.t)) <= 60000);
   const susp = fresh0.filter(isSusp);
   const fresh = App.impKeepSusp ? fresh0 : fresh0.filter(f => !isSusp(f));
   const st = settings();
@@ -3591,10 +3709,10 @@ const AutoReview = window.AutoReview = (() => {
     const ret = t.exit !== null && t.exit !== undefined && t.entry ? t.dir * (t.exit / t.entry - 1) : null;
     // 只看交易紀錄
     const m = hm(t.entryTime);
-    if (m < 9 * 60 + 45 && m >= 4 * 60) add("first15", `入場時間 ${t.entryTime.slice(11, 16)}（美東）` + (cls && cls.setup === "on-05" ? "；EP 首根 5 分鐘突破可能屬例外" : ""));
+    if (m < 9 * 60 + 45 && m >= 4 * 60) add("first15", `入場時間 ${t.entryTime.slice(11, 16)}（${t.cur === "HKD" ? "香港時間" : "美東"}）` + (cls && cls.setup === "on-05" ? "；EP 首根 5 分鐘突破可能屬例外" : ""));
     if (!t.open && ret !== null && ret <= -C.lossStop / 100) add("heldloser", `虧損 ${pct(ret)}，超過 ${C.lossStop}% 止損上限`);
     else if (!t.open && t.r !== null && t.r !== undefined && t.r <= -1.5) add("heldloser", `虧損 ${t.r.toFixed(1)}R，超過 1R 止損`);
-    const val = t.entry * t.qty, riskPS = +(t.ann && t.ann.risk);
+    const val = t.entry * t.qty * (t.fx || 1), riskPS = +(t.ann && t.ann.risk) * (t.fx || 1);
     if (riskPS > 0 && riskPS * t.qty > C.account * C.maxRiskPct / 100) add("oversized", `風險 $${(riskPS * t.qty).toFixed(0)}，超過帳戶 ${C.maxRiskPct}%`);
     else if (val > C.account * C.maxPosPct / 100) add("oversized", `倉位 $${val.toFixed(0)}，佔帳戶 ${(val / C.account * 100).toFixed(0)}%（上限 ${C.maxPosPct}%）`);
     const sameDay = all.filter(x => x.date === t.date && x.account === t.account).sort((a, b2) => a.entryTime < b2.entryTime ? -1 : 1);
@@ -3716,7 +3834,7 @@ const AutoReview = window.AutoReview = (() => {
         () => { const w = maxOf(h, p - 20, p) / minOf(l, p - 20, p - 1) - 1; return yn(w <= 0.25, `入場前 4 週波幅 ${pct(w)}（整理中）`, `入場前 4 週波幅 ${pct(w)}`); },
         () => { const low20 = minOf(l, p - 20, p); return l[i] < low20 ? Y(`入場當日跌穿 20 日低位 ${f2(low20)}`) : I.s50[p] && l[i] < I.s50[p] ? Y(`入場當日跌穿 50 MA ${f2(I.s50[p])}`) : N("入場當日沒有跌穿前低或 50 MA"); },
         () => yn(volX >= 1.2 && c[i] > Math.min(minOf(l, p - 20, p), I.s50[p] || Infinity), `跌穿當日成交量 ${volX.toFixed(1)} 倍，收市收復`, `成交量 ${volX.toFixed(1)} 倍` + (c[i] > minOf(l, p - 20, p) ? "" : "，收市未收復")),
-        () => { const m = hm(t.entryTime); return yn(m >= 600 && m <= 660, `入場時間 ${t.entryTime.slice(11, 16)}（美東）`, `入場時間 ${t.entryTime.slice(11, 16)}，不在開市後 30–90 分鐘`); },
+        () => { const m = hm(t.entryTime); return yn(m >= 600 && m <= 660, `入場時間 ${t.entryTime.slice(11, 16)}（${t.cur === "HKD" ? "香港時間" : "美東"}）`, `入場時間 ${t.entryTime.slice(11, 16)}，不在開市後 30–90 分鐘`); },
         () => { const sup = Math.min(minOf(l, p - 20, p), I.s50[p] || Infinity); return yn(E > sup, `入場價 ${f2(E)} 高於支撐 ${f2(sup)}`, `入場價 ${f2(E)} 未收復支撐 ${f2(sup)}`); },
         () => yn((E - l[i]) / E <= 0.03, `入場價離當日低位 ${pct((E - l[i]) / E).replace("+", "")}`, `入場價離當日低位 ${pct((E - l[i]) / E).replace("+", "")}（> 3%）`)
       ],
@@ -3814,7 +3932,7 @@ const AutoReview = window.AutoReview = (() => {
     if (!el) { el = document.createElement("div"); el.id = "auto-status"; el.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9000;max-width:360px;padding:10px 14px;border-radius:10px;background:var(--side,#15152a);color:#fff;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.25)"; document.body.appendChild(el); }
     el.innerHTML = msg; el.style.display = msg ? "block" : "none";
   };
-  function needsRun(t, force) { const a = App.annMap[t.id] || {}; return force || !a.auto || a.auto.v !== VERSION || (a.auto.open && !t.open); }
+  function needsRun(t, force) { if (t.cross) return false; const a = App.annMap[t.id] || {}; return force || !a.auto || a.auto.v !== VERSION || (a.auto.open && !t.open); }
   async function run(opts = {}) {
     if (running) { UI.toast("自動覆盤進行中…"); return; }
     if (!getKey()) { openSettings(true); return; }
@@ -4015,7 +4133,7 @@ const AutoReview = window.AutoReview = (() => {
     const pv = t.points && t.qty ? Math.abs(t.gross / (t.points * (t.closedQty || t.qty))) || 1 : 1, tot = rk * t.qty * pv, ap = C.account > 0 ? tot / C.account * 100 : 0, over = ap > C.maxRiskPct, r = rk && !t.open ? t.points / rk : null;
     const row = (k, x, cls = "") => `<div><div class="k">${k}</div><div class="v ${cls}">${x}</div></div>`;
     return `<div class="stop-box" id="stop-box"><div class="row" style="gap:8px;flex-wrap:wrap"><label class="row" style="gap:8px" for="tr-stop"><b>止蝕價</b></label><input class="inp" id="tr-stop" inputmode="decimal" autocomplete="off" style="width:110px" value="${v ? esc(String(a.stop)) : ""}" placeholder="${t.dir > 0 ? "低於" : "高於"} ${fp(t.entry)}">${v || +a.risk > 0 ? `<button class="btn ghost small" id="stop-clr">清除</button>` : ""}<span id="stop-chips" class="row" style="gap:6px;flex-wrap:wrap"></span></div>
-      ${rk ? `<div class="kv" style="margin-top:10px">${row("每股風險", fmt$(rk, rk < 1 ? 4 : 2))}${row("總風險", `${fmt$(tot)}<span class="small ${over ? "loss" : "muted"}" style="font-weight:500"> ${ap.toFixed(2)}%</span>`)}${row("結果", r === null ? "未平倉" : fmtR(r), plClass(r))}${[1, 2, 3].map(n => row(`${n}R 價位`, t.entry + t.dir * rk * n > 0 ? fp(t.entry + t.dir * rk * n) : "—")).join("")}</div>
+      ${rk ? `<div class="kv" style="margin-top:10px">${row("每股風險", t.cur && t.cur !== "USD" ? rk.toFixed(rk < 1 ? 4 : 2) + " " + t.cur : fmt$(rk, rk < 1 ? 4 : 2))}${row("總風險", `${fmt$(tot)}<span class="small ${over ? "loss" : "muted"}" style="font-weight:500"> ${ap.toFixed(2)}%</span>`)}${row("結果", r === null ? "未平倉" : fmtR(r), plClass(r))}${[1, 2, 3].map(n => row(`${n}R 價位`, t.entry + t.dir * rk * n > 0 ? fp(t.entry + t.dir * rk * n) : "—")).join("")}</div>
         ${over ? `<div class="small loss" style="margin-top:6px">總風險超過你設定的上限（帳戶 ${C.maxRiskPct}%，即 ${fmt$(C.account * C.maxRiskPct / 100)}）。</div>` : ""}${r !== null && r < -1.05 ? `<div class="small loss" style="margin-top:6px">實際虧損多於 1R：可能沒有按止蝕離場，或股價跳空。</div>` : ""}${!v ? `<div class="small muted" style="margin-top:6px">以上按舊有的每股風險計算，未有止蝕價。</div>` : ""}`
       : `<div class="small muted" style="margin-top:6px">填入場時定下的止蝕價，會自動計 R 和總風險。</div>`}</div>`;
   }
