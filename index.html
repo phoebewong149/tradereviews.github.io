@@ -317,14 +317,13 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 @media (max-width:860px){
 :is(#all-card,#fu-card,#acct-card) .tbl:has(thead) thead{display:none}
 :is(#all-card,#fu-card,#acct-card) .tbl:has(thead),:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) tbody{display:block}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) tr{display:grid;grid-template-columns:1fr 1fr;padding:8px 0;border-bottom:1px solid var(--border)}
+:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) tr{display:grid;grid-template-columns:1fr 1fr 1fr;padding:8px 0;border-bottom:1px solid var(--border)}
 :is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td{border:0;padding:4px 2px;text-align:left;white-space:normal}
 :is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:first-child{grid-column:1/-1;font-weight:700}
 :is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:not(:first-child)::before{display:block;font-size:11px;color:var(--muted)}
 :is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(2)::before{content:"主動交易"}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(3)::before{content:"長線指數基金"}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(4)::before{content:"待確認"}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(5)::before{content:"合計"}
+:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(3)::before{content:"長線投資"}
+:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(4)::before{content:"合計"}
 #fu-unk .tbl :is(th,td){padding:7px 3px;font-size:12px;white-space:normal}
 }
 @media (max-width:860px){.guide-steps{grid-template-columns:1fr}}
@@ -675,15 +674,16 @@ const Core = (() => {
 
   /* ---------- IBKR 連接資料（逐筆成交，每筆有唯一 trade_id） ---------- */
   const FUND_RX = /\bETFS?\b|\bETN\b|ISHARES|PROSHARES|MICROSECTORS|\b3X\b|^VANG(UARD)? |TRACKER FUND|INDE(X)?$|\bIDX\b/i;
-  // 指數基金（包括槓桿、行業）預設長線；主動基金、商品、ETN 不自動當長線，列為待確認
+  // 只有 LONG_SYMS 當長線投資；其他 ETF、ETN 和類似產品全部當主動交易。INDEX_SYMS 只用來顯示產品類型
+  const LONG_SYMS = new Set(["VOO", "VUAA", "QQQ", "TQQQ"]);
   const INDEX_SYMS = new Set("VOO,QQQ,QQQM,QQQE,QQEW,TQQQ,SQQQ,SPY,SPYM,SPYL,VUAA,RSP,IWM,DIA,SMH,SOXX,SOXL,IGV,IBB,BUG,COPX,GDX,2800,7226".split(","));
   const LEV_SYMS = new Set("TQQQ,SQQQ,SOXL,7226".split(","));
   const OTHER_FUNDS = { ARKG: "主動基金", ARKK: "主動基金", DRAM: "主動基金", FNGU: "槓桿 ETN（追蹤指數的票據，不是基金）", GDXU: "槓桿 ETN（追蹤指數的票據，不是基金）", UGL: "槓桿商品基金", GLD: "商品基金", SLV: "商品基金", LYTE: "主動基金", BITX: "槓桿加密貨幣基金", ETHU: "槓桿加密貨幣基金", XRPT: "槓桿加密貨幣基金", XRPI: "加密貨幣基金", DXYZ: "封閉式基金", "07747": "槓桿單一股票產品" };
   const isFund = f => f.fund === 1 || (f.fund === undefined && (INDEX_SYMS.has(f.s) || !!OTHER_FUNDS[f.s]));
   const fundKind = s => INDEX_SYMS.has(s) ? (LEV_SYMS.has(s) ? "槓桿指數基金" : "指數基金") : OTHER_FUNDS[s] || "";
-  const autoClass = f => INDEX_SYMS.has(f.s) ? "fund" : isFund(f) ? "pending" : "stock";
+  const autoClass = f => LONG_SYMS.has(f.s) ? "fund" : "stock";
   const clsKey = f => f.s;   // 同一隻股票在各帳戶用同一分類
-  const classOf = (f, st) => { const o = ((st || {}).fundCls || {})[clsKey(f)]; return o === "stock" || o === "fund" || o === "pending" ? o : autoClass(f); };
+  const classOf = (f, st) => { const o = ((st || {}).fundCls || {})[clsKey(f)]; return o === "stock" || o === "fund" ? o : autoClass(f); };
   // 換算成美元，只用於盈虧、佣金合計；成交價一律保留原來貨幣
   const FX_USD = { USD: 1, HKD: 1 / 7.8, EUR: 1.12645 };
   function zoned(iso, tz) {
@@ -1360,8 +1360,8 @@ function avgGrade(trades) {
 const gradeCls = g => !g ? "" : g[0] === "A" ? "gA" : "gB";
 
 /* ---------- Derive ---------- */
-/* 分類：股票、長線指數基金／ETF 分開統計 */
-const CATS = [["stock", "主動交易"], ["fund", "長線指數基金"], ["pending", "待確認分類"], ["all", "全部"]];
+/* 分類：股票、長線投資 分開統計 */
+const CATS = [["stock", "主動交易"], ["fund", "長線投資"], ["all", "全部"]];
 const STATUS = { full: "完整交易", partial: "部分平倉", open: "未平倉", cross: "跨年持倉" };
 /* 已實現盈虧：有 IBKR 數字就用 IBKR 的（已扣費用），否則用自己計的 */
 const realizedOf = t => t.rp !== null && t.rp !== undefined ? t.rp : t.open ? t.gross : t.net;
@@ -1831,7 +1831,7 @@ function bindPremarket(c) {
 /* ---------- 帳戶已實現盈虧 ---------- */
 function acctCard() {
   const A = App.allTrades || [], F = App.acctFills.filter(x => x.x); if (!F.length) return "";
-  const K = ["stock", "fund", "pending"], sum = (ts, g) => ts.reduce((a, t) => a + g(t), 0);
+  const K = ["stock", "fund"], sum = (ts, g) => ts.reduce((a, t) => a + g(t), 0);
   const pick = (st, k) => A.filter(t => (st === "all" || t.status === st) && (k === "all" || t.cls === k));
   const cell = (st, k, b) => { const ts = pick(st, k), v = sum(ts, realizedOf); return `<td class="r">${ts.length ? `<span class="${st === "open" ? "muted" : plClass(v)}">${b ? "<b>" : ""}${fmt$(v)}${b ? "</b>" : ""}</span><div class="small muted">${ts.length} 筆</div>` : `<span class="muted">—</span>`}</td>`; };
   const row = (l, st, b) => `<tr data-acct="${st}"><td>${b ? "<b>" + l + "</b>" : l}</td>${[...K, "all"].map(k => cell(st, k, b || k === "all")).join("")}</tr>`;
@@ -1845,7 +1845,7 @@ function acctCard() {
   const li = (a, b) => `<tr><td>${a}</td><td class="r">${b}</td></tr>`;
   return `<div class="card" id="acct-card"><div class="card-h"><h3>帳戶已實現盈虧（美元）</h3><span class="small muted">整個帳戶、全部日期，不受上方篩選影響</span></div><div class="card-b">
     <div class="score-big ${plClass(total)}" id="acct-total">${fmt$(total)}</div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>已賣出的部分</th><th class="r">主動交易</th><th class="r">長線指數基金</th><th class="r">待確認</th><th class="r">合計</th></tr></thead><tbody>${row("完整交易", "full")}${row("部分平倉（已賣部分）", "partial")}${row("跨年持倉", "cross")}${row("未平倉（未有賣出）", "open")}${row("合計", "all", true)}</tbody></table></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>已賣出的部分</th><th class="r">主動交易</th><th class="r">長線投資</th><th class="r">合計</th></tr></thead><tbody>${row("完整交易", "full")}${row("部分平倉（已賣部分）", "partial")}${row("跨年持倉", "cross")}${row("未平倉（未有賣出）", "open")}${row("合計", "all", true)}</tbody></table></div>
     <div class="acct-notes small">
       <p><b>和主動交易統計的分別：</b>勝率、期望值只計主動交易中已完結的 ${st.length + cr.length} 筆（完整 ${st.length}${cr.length ? `＋跨年 ${cr.length}` : ""}），淨盈虧 ${fmt$(sum(st, realizedOf) + cn)}。部分平倉和未平倉不計入。</p>
       <p><b>和浮盈虧的分別：</b>這裡只計已賣出的部分。手上持股按市價的升跌（浮盈虧）沒有計算，也沒有包括股息和利息。</p>
@@ -1860,7 +1860,7 @@ function acctCard() {
     </tbody></table></div>${hk.length && Math.abs(hd) > 0.005 ? `<div class="small muted" style="margin-top:6px">IBKR 多扣了 ${m(hd, "HK$")}，成交紀錄沒有列明是甚麼。可能是印花稅和交易徵費，要用月結單核對。上面的合計已跟 IBKR 扣除。</div>` : ""}</details></div></div>`;
 }
 /* ---------- 基金分類 ---------- */
-const CLS_NAME = { stock: "主動交易", fund: "長線指數基金", pending: "待確認" };
+const CLS_NAME = { stock: "主動交易", fund: "長線投資" };
 const clsSelect = (sym, cls) => `<select class="sel" data-cls="${esc(sym)}" aria-label="${esc(sym)} 分類">${Object.entries(CLS_NAME).map(([v, l]) => `<option value="${v}"${v === cls ? " selected" : ""}>${l}</option>`).join("")}</select>`;
 function setClass(sym, v) {
   const st = settings(), m = { ...(st.fundCls || {}) }, f = App.acctFills.find(x => x.s === sym && Core.isFund(x)) || App.acctFills.find(x => x.s === sym) || { s: sym };
@@ -1870,12 +1870,11 @@ function setClass(sym, v) {
 function bindCls(c) { $$("[data-cls]", c).forEach(b => b.onchange = () => setClass(b.dataset.cls, b.value)); }
 function clsCard() {
   const by = {}, man = settings().fundCls || {}; App.allTrades.forEach(t => (by[t.symbol] = by[t.symbol] || []).push(t));
-  const ord = { pending: 0, fund: 1, stock: 2 };
+  const ord = { fund: 0, stock: 1 };
   const list = Object.entries(by).filter(([s, ts]) => ts[0].cls !== "stock" || man[s] || App.acctFills.some(f => f.s === s && Core.isFund(f))).sort((a, b) => ord[a[1][0].cls] - ord[b[1][0].cls] || (a[0] < b[0] ? -1 : 1));
   if (!list.length) return "";
-  const nP = list.filter(x => x[1][0].cls === "pending").length;
-  return `<div class="card" id="cls-card"><div class="card-h"><h3>基金分類${nP ? `（${nP} 隻待確認）` : ""}</h3><span class="small muted">改了會即時重新計算</span></div><div class="card-b"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>代碼</th><th>類型</th><th class="r">交易</th><th class="r">已實現</th><th>分類</th></tr></thead><tbody>${list.map(([s, ts]) => { const v = ts.reduce((a, t) => a + realizedOf(t), 0); return `<tr><td><b>${esc(s)}</b></td><td>${esc(Core.fundKind(s) || (ts[0].cls === "stock" ? "股票" : "未能識別"))}${man[s] ? ' <span class="st-tag st-partial">手動</span>' : ""}</td><td class="r">${ts.length}</td><td class="r ${plClass(v)}">${fmt$(v)}</td><td>${clsSelect(s, ts[0].cls)}</td></tr>`; }).join("")}</tbody></table></div>
-    <div class="small muted" style="margin-top:8px">指數基金（包括槓桿和行業指數基金）預設為長線。主動基金、商品和 ETN 不會自動當長線，要你決定。其他股票可以打開該筆交易，在最底更改分類。</div></div></div>`;
+  return `<div class="card" id="cls-card"><div class="card-h"><h3>基金分類</h3><span class="small muted">改了會即時重新計算</span></div><div class="card-b"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>代碼</th><th>類型</th><th class="r">交易</th><th class="r">已實現</th><th>分類</th></tr></thead><tbody>${list.map(([s, ts]) => { const v = ts.reduce((a, t) => a + realizedOf(t), 0); return `<tr><td><b>${esc(s)}</b></td><td>${esc(Core.fundKind(s) || (ts[0].cls === "stock" ? "股票" : "未能識別"))}${man[s] ? ' <span class="st-tag st-partial">手動</span>' : ""}</td><td class="r">${ts.length}</td><td class="r ${plClass(v)}">${fmt$(v)}</td><td>${clsSelect(s, ts[0].cls)}</td></tr>`; }).join("")}</tbody></table></div>
+    <div class="small muted" style="margin-top:8px">只有 VOO、VUAA、QQQ 和 TQQQ 預設為長線投資，其他 ETF 和類似產品全部當主動交易。其他股票可以打開該筆交易，在最底更改分類。</div></div></div>`;
 }
 
 /* ---------- Trade log ---------- */
@@ -1899,18 +1898,18 @@ function unkCard() {
   return `<div class="card" id="fu-unk"><div class="card-h"><h3>期初不詳，待核對（${U.length}）</h3><span class="small muted">沒有買入紀錄，不計盈虧和勝率</span></div><div class="card-b"><div class="small muted" style="margin-bottom:8px">${dk ? `${dk} 筆是富途暗盤賣出，很可能是新股中籤，中籤不會列在訂單檔。` : ""}要計盈虧，需要買入價或中籤價。扣費後賣出金額：${Object.entries(uq).map(([c, v]) => m(v, sy[c] || c)).join("、")}。</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>成交時間</th><th>代碼</th><th>類型</th><th class="r">不詳股數</th><th class="r">賣出價</th></tr></thead><tbody>${U.slice().sort((a, b) => a.t < b.t ? 1 : -1).map(u => `<tr><td>${u.t.slice(0, 16).replace("T", " ")}</td><td><b>${esc(u.s)}</b><div class="small muted">${esc(u.nm)}</div></td><td>${esc(u.ty)}</td><td class="r">${u.q}${u.of !== u.q ? `<div class="small muted">全單 ${u.of}</div>` : ""}</td><td class="r">${m(u.p, sy[u.cur] || u.cur)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
 }
 function allCard() {
-  const A = App.allTrades, K = ["stock", "fund", "pending"], sum = l => l.reduce((a, t) => a + realizedOf(t), 0), st = A.filter(t => t.cls === "stock" && !t.open), nU = (App.unk || []).length;
+  const A = App.allTrades, K = ["stock", "fund"], sum = l => l.reduce((a, t) => a + realizedOf(t), 0), st = A.filter(t => t.cls === "stock" && !t.open), nU = (App.unk || []).length;
   const cell = (ts, b) => `<td class="r">${ts.length ? `<span class="${plClass(sum(ts))}">${b ? "<b>" : ""}${fmt$(sum(ts))}${b ? "</b>" : ""}</span><div class="small muted">${ts.length} 筆</div>` : '<span class="muted">—</span>'}</td>`;
   const row = (l, x, b) => x.length ? `<tr><td>${b ? "<b>" + l + "</b>" : l}</td>${K.map(k => cell(x.filter(t => t.cls === k), b)).join("")}${cell(x, true)}</tr>` : "";
   return `<div class="card" id="all-card"><div class="card-h"><h3>全部帳戶已實現盈虧（美元）</h3><span class="small muted">全部日期，不受日期篩選影響</span></div><div class="card-b">
     <div class="score-big ${plClass(sum(A))}" id="all-total">${fmt$(sum(A))}</div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>帳戶</th><th class="r">主動交易</th><th class="r">長線指數基金</th><th class="r">待確認</th><th class="r">合計</th></tr></thead><tbody>${App.accts.map(a => row(esc(a), A.filter(t => t.account === a))).join("")}${row("合計", A, true)}</tbody></table></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>帳戶</th><th class="r">主動交易</th><th class="r">長線投資</th><th class="r">合計</th></tr></thead><tbody>${App.accts.map(a => row(esc(a), A.filter(t => t.account === a))).join("")}${row("合計", A, true)}</tbody></table></div>
     <div class="acct-notes small"><p><b>勝率和期望值：</b>合計兩邊主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmt$(sum(st))}。</p><p><b>配對：</b>買入和賣出只在同一帳戶內配對，不會用一個帳戶的買入抵銷另一個帳戶的賣出。</p><p><b>沒有包括：</b>${nU ? `${nU} 筆期初不詳的賣出、` : ""}浮盈虧、股息和利息。</p><p><b>對帳：</b>在上方選單一帳戶，可看部分平倉、跨年持倉、費用和資料核對。固定 1 美元 = 7.8 港元、1 歐元 = 1.12645 美元。</p></div></div></div>`;
 }
 /* ---------- 富途帳戶 ---------- */
 function futuCards(short) {
   const F = App.acctFills.filter(f => f.fu); if (!F.length) return "";
-  const A = App.allTrades, U = App.unk || [], im = (settings().futuImp || {})[F[0].a] || {}, K = ["stock", "fund", "pending"], sum = (l, g) => l.reduce((a, t) => a + g(t), 0);
+  const A = App.allTrades, U = App.unk || [], im = (settings().futuImp || {})[F[0].a] || {}, K = ["stock", "fund"], sum = (l, g) => l.reduce((a, t) => a + g(t), 0);
   const m = (v, c) => (v < 0 ? "-" : "") + c + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), sy = { USD: "US$", HKD: "HK$" };
   const kv = (k, v) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`;
   const cell = (ts, b) => `<td class="r">${ts.length ? `<span class="${plClass(sum(ts, realizedOf))}">${b ? "<b>" : ""}${fmt$(sum(ts, realizedOf))}${b ? "</b>" : ""}</span><div class="small muted">${ts.length} 筆</div>` : '<span class="muted">—</span>'}</td>`;
@@ -1920,7 +1919,7 @@ function futuCards(short) {
   const uq = {}; U.forEach(u => uq[u.cur] = (uq[u.cur] || 0) + u.q * u.p - u.c);
   return `<div class="card" id="fu-card"><div class="card-h"><h3>${esc(F[0].a)}：已實現盈虧（美元）</h3><span class="small muted">只計這個帳戶，不受日期篩選影響</span></div><div class="card-b">
     <div class="score-big ${plClass(sum(A, realizedOf))}" id="fu-total">${fmt$(sum(A, realizedOf))}</div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>找到買入和賣出</th><th class="r">主動交易</th><th class="r">長線指數基金</th><th class="r">待確認</th><th class="r">合計</th></tr></thead><tbody>${row("完整交易", t => t.status === "full")}${row("部分平倉", t => t.status === "partial")}${row("未平倉", t => t.status === "open")}${ys.map(y => row(y + " 年入場", t => t.date.slice(0, 4) === y)).join("")}${row("合計", () => true, true)}</tbody></table></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>找到買入和賣出</th><th class="r">主動交易</th><th class="r">長線投資</th><th class="r">合計</th></tr></thead><tbody>${row("完整交易", t => t.status === "full")}${row("部分平倉", t => t.status === "partial")}${row("未平倉", t => t.status === "open")}${ys.map(y => row(y + " 年入場", t => t.date.slice(0, 4) === y)).join("")}${row("合計", () => true, true)}</tbody></table></div>
     <div class="acct-notes small"><p><b>勝率和期望值：</b>只計主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmt$(sum(st, realizedOf))}。</p><p><b>計法：</b>先買先賣，已扣檔案列出的合計費用。富途檔案沒有提供已實現盈虧，所以不能像 IBKR 那樣對數。</p><p><b>沒有包括：</b>${U.length} 筆期初不詳的賣出、股息、利息和浮盈虧。</p><p><b>匯率：</b>固定 1 美元 = 7.8 港元。</p></div></div></div>${short ? "" : `
   ${clsCard()}
   ${unkCard()}
@@ -3708,7 +3707,7 @@ function analyze(sources, manualBySource = {}) {
 const AutoReview = window.AutoReview = (() => {
   const VERSION = 2;
   const LS = { key: "tj.auto.tdkey", cfg: "tj.auto.cfg" };
-  const DEF_CFG = { account: 20000, maxPosPct: 20, maxRiskPct: 1, maxPerDay: 5, revengeMin: 30, maxOpen: 10, lossStop: 7, skip: "VOO,QQQ,TQQQ,SPYM,SPYL,QQQM,VUAA", autoRules: true };
+  const DEF_CFG = { account: 20000, maxPosPct: 20, maxRiskPct: 1, maxPerDay: 5, revengeMin: 30, maxOpen: 10, lossStop: 7, skip: "VOO,VUAA,QQQ,TQQQ", autoRules: true };
   // 自動錯誤 → 網站錯誤標籤（新標籤會在接受時自動加入 Settings）
   const MISTAKES = {
     offplan: "Off-plan setup", chased: "Chased entry", against: "Traded against trend", heldloser: "Held loser too long",
@@ -3717,7 +3716,8 @@ const AutoReview = window.AutoReview = (() => {
   };
   const getKey = () => { try { return localStorage.getItem(LS.key) || ""; } catch { return ""; } };
   const setKey = k => { try { k ? localStorage.setItem(LS.key, k.trim()) : localStorage.removeItem(LS.key); } catch {} };
-  const cfg = () => { try { return { ...DEF_CFG, ...JSON.parse(localStorage.getItem(LS.cfg) || "{}") }; } catch { return { ...DEF_CFG }; } };
+  const OLD_SKIP = "VOO,QQQ,TQQQ,SPYM,SPYL,QQQM,VUAA";   // 舊預設，沒有改過的話自動換成新清單
+  const cfg = () => { try { const c = { ...DEF_CFG, ...JSON.parse(localStorage.getItem(LS.cfg) || "{}") }; if (c.skip === OLD_SKIP) c.skip = DEF_CFG.skip; return c; } catch { return { ...DEF_CFG }; } };
   const setCfg = p => { try { localStorage.setItem(LS.cfg, JSON.stringify({ ...cfg(), ...p })); } catch {} };
   const skipSet = () => new Set(String(cfg().skip || "").toUpperCase().split(/[\s,]+/).filter(Boolean));
 
@@ -4098,7 +4098,7 @@ const AutoReview = window.AutoReview = (() => {
     if (!el) { el = document.createElement("div"); el.id = "auto-status"; el.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9000;max-width:360px;padding:10px 14px;border-radius:10px;background:var(--side,#15152a);color:#fff;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.25)"; document.body.appendChild(el); }
     el.innerHTML = msg; el.style.display = msg ? "block" : "none";
   };
-  function needsRun(t, force) { if (t.cross) return false; const a = App.annMap[t.id] || {}; return force || !a.auto || a.auto.v !== VERSION || (a.auto.open && !t.open); }
+  function needsRun(t, force) { if (t.cross) return false; const a = App.annMap[t.id] || {}; return force || !a.auto || a.auto.v !== VERSION || (a.auto.open && !t.open) || !!a.auto.skip !== skipSet().has(t.symbol); }
   async function run(opts = {}) {
     if (running) { UI.toast("自動覆盤進行中…"); return; }
     if (!getKey()) { openSettings(true); return; }
