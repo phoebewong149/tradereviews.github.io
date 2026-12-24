@@ -961,7 +961,7 @@ if (typeof module !== "undefined") module.exports = Core;
 /* ===== Storage (public edition): everything stays in this browser, in IndexedDB ===== */
 const Store = (() => {
   let mode = "none", idb = null;
-  const state = { days: {}, settings: null, notes: {}, gallery: {}, shots: {}, loaded: false };
+  const state = { days: {}, settings: null, notes: {}, gallery: {}, shots: {}, files: {}, loaded: false };
   let onChange = () => {};
   const DB = "trade-journal", OS = "kv";
 
@@ -1001,6 +1001,7 @@ const Store = (() => {
         else if (k.startsWith("note:")) state.notes[k.slice(5)] = v;
         else if (k.startsWith("gal:")) state.gallery[k.slice(4)] = v;
         else if (k.startsWith("shot:")) state.shots[k.slice(5)] = v;
+        else if (k.startsWith("file:")) state.files[k.slice(5)] = v;
       });
       mode = "idb";
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch {}
@@ -1017,6 +1018,22 @@ const Store = (() => {
   function deleteNote(id) { delete state.notes[id]; del("note:" + id); }
   async function getShot(id) { return state.shots[id] || null; }
   function saveShot(id, img) { if (img) { state.shots[id] = img; put("shot:" + id, img); } else { delete state.shots[id]; del("shot:" + id); } }
+
+  /* ----- 匯入過的原始檔案：壓縮後逐個儲存，以內容辨認，同一個檔案只存一次 ----- */
+  const b64 = async blob => (await blobToDataURL(blob)).split(",")[1] || "";
+  const pipe = (blob, T) => new Response(blob.stream().pipeThrough(new T("gzip"))).blob();
+  async function fileId(blob) { const h = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()); return [...new Uint8Array(h)].slice(0, 16).map(x => x.toString(16).padStart(2, "0")).join(""); }
+  async function saveFile(blob, info) {
+    const id = await fileId(blob); if (state.files[id]) return { id, isNew: false };
+    const gz = typeof CompressionStream === "function", doc = { ...info, size: blob.size, added: new Date().toISOString(), gz, data: await b64(gz ? await pipe(blob, CompressionStream) : blob) };
+    state.files[id] = doc; put("file:" + id, doc); return { id, isNew: true };
+  }
+  async function readFile(id) { const f = state.files[id], raw = new Blob([dataURLToBlob("data:;base64," + f.data)]); return f.gz ? pipe(raw, DecompressionStream) : raw; }
+  function deleteFile(id) { delete state.files[id]; del("file:" + id); }
+  function importFile(id, f) { if (state.files[id]) return false; state.files[id] = f; put("file:" + id, f); return true; }
+  /* 不同步的小記錄（例如上次同步時的設定），以及清除這部電腦的資料 */
+  async function meta(k, v) { if (mode !== "idb") return null; return v === undefined ? tx("readonly", s => reqP(s.get("~" + k))) : tx("readwrite", s => { s.put(v, "~" + k); }); }
+  async function clearLocal() { if (mode === "idb") await tx("readwrite", s => { s.clear(); }); Object.assign(state, { days: {}, settings: null, notes: {}, gallery: {}, shots: {}, files: {} }); }
 
   /* ----- Image folders: original image files kept as Blobs ----- */
   const urls = {};
@@ -1055,7 +1072,7 @@ const Store = (() => {
   async function exportAll() {
     const gallery = {};
     for (const [id, g] of Object.entries(state.gallery)) { const { blob, ...rest } = g; gallery[id] = { ...rest, img: g.img || (blob ? await blobToDataURL(blob) : null) }; }
-    return { app: "trading-journal", version: 2, exported: new Date().toISOString(), days: state.days, settings: state.settings, notes: state.notes, gallery, shots: state.shots };
+    return { app: "trading-journal", version: 2, exported: new Date().toISOString(), days: state.days, settings: state.settings, notes: state.notes, gallery, shots: state.shots, files: state.files };
   }
   function importGallery(id, g) {
     if (state.gallery[id]) return false;
@@ -1065,7 +1082,7 @@ const Store = (() => {
   }
   /* ----- hooks for cloud sync ----- */
   function applyRemote(k, v) {
-    const map = k === "settings" ? null : k.startsWith("day:") ? ["days", 4] : k.startsWith("note:") ? ["notes", 5] : k.startsWith("gal:") ? ["gallery", 4] : k.startsWith("shot:") ? ["shots", 5] : undefined;
+    const map = k === "settings" ? null : k.startsWith("day:") ? ["days", 4] : k.startsWith("note:") ? ["notes", 5] : k.startsWith("gal:") ? ["gallery", 4] : k.startsWith("shot:") ? ["shots", 5] : k.startsWith("file:") ? ["files", 5] : undefined;
     if (map === undefined) return;
     if (k.startsWith("gal:") && v && v.img && v.img.startsWith("data:")) { const { img, ...rest } = v; v = { ...rest, blob: dataURLToBlob(img) }; const id = k.slice(4); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } }
     if (map === null) state.settings = v; else if (v === null) delete state[map[0]][k.slice(map[1])]; else state[map[0]][k.slice(map[1])] = v;
@@ -1074,11 +1091,11 @@ const Store = (() => {
   function localEntries() {
     const out = [];
     if (state.settings) out.push(["settings", state.settings]);
-    for (const [a, pre] of [["days", "day:"], ["notes", "note:"], ["gallery", "gal:"], ["shots", "shot:"]]) for (const [id, v] of Object.entries(state[a])) out.push([pre + id, v]);
+    for (const [a, pre] of [["days", "day:"], ["notes", "note:"], ["gallery", "gal:"], ["shots", "shot:"], ["files", "file:"]]) for (const [id, v] of Object.entries(state[a])) out.push([pre + id, v]);
     return out;
   }
   const notify = k => onChange(k);
-  return { applyRemote, localEntries, notify, blobToDataURL, init, state, saveDay, deleteDay, saveSettings, saveNote, deleteNote, getShot, saveShot, addGallery, updateGallery, deleteGallery, gallerySrc, exportAll, importGallery, get mode() { return mode; } };
+  return { saveFile, readFile, deleteFile, importFile, meta, clearLocal, applyRemote, localEntries, notify, blobToDataURL, init, state, saveDay, deleteDay, saveSettings, saveNote, deleteNote, getShot, saveShot, addGallery, updateGallery, deleteGallery, gallerySrc, exportAll, importGallery, get mode() { return mode; } };
 })();
 
 /* ===== Cloud sync (Supabase): login + multi-device sync ===== */
@@ -1088,72 +1105,129 @@ const SUPABASE_URL = "https://aifuukdapqlhppojvhes.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpZnV1a2RhcHFsaHBwb2p2aGVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NDEyODksImV4cCI6MjExMzMxNzI4OX0.CjizJNhPySTdyXqJuyd1BFmy_ot5-EeWyY0yD1IULb0";
 const Cloud = window.Cloud = (() => {
   const on = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
-  let sb = null, user = null, timer = null, busy = false, status = "off";
-  const pending = new Map();
+  let sb = null, user = null, timer = null, busy = false, pulling = null, status = "off", cursor = null, lastOk = null, lastErr = "", opened = false, leaving = false;
+  const TBL = "journal_kv", OWNER = "tj.cloud.owner";
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
+  const early = new Set(), edits = new Map(), seen = new Map(); // early：登入前的改動；edits：每項的改動次數；seen：已取得的雲端版本
   const dirtyKey = () => "tj.cloud.dirty." + (user ? user.id : "");
   const syncKey = () => "tj.cloud.last." + (user ? user.id : "");
-  const loadDirty = () => { try { return new Set(JSON.parse(localStorage.getItem(dirtyKey()) || "[]")); } catch { return new Set(); } };
-  const saveDirty = d => { try { localStorage.setItem(dirtyKey(), JSON.stringify([...d])); } catch {} };
-  function setStatus(s) { status = s; const el = document.getElementById("cloud-status"); if (el) el.textContent = { off: "", ok: "☁ Synced", sync: "☁ Syncing…", err: "☁ Offline – will retry" }[s] || ""; }
-  function queue(key, val) {
-    if (!on) return;
-    pending.set(key, val);
-    if (user) { const d = loadDirty(); d.add(key); saveDirty(d); }
+  const loadDirty = () => { try { return new Set(JSON.parse(ls.get(dirtyKey()) || "[]")); } catch { return new Set(); } };
+  const saveDirty = d => ls.set(dirtyKey(), JSON.stringify([...d]));
+  const waiting = () => user ? loadDirty().size : early.size;
+  function setStatus(s) {
+    status = s; if (s === "ok") lastOk = new Date();
+    const el = document.getElementById("cloud-status"); if (el) el.textContent = { off: "", ok: "☁ 已同步", sync: "☁ 同步中…", err: "☁ 未能同步，會自動重試" }[s] || "";
+    window.dispatchEvent(new Event("cloudstatus"));
+  }
+  const settle = () => { if (status !== "err") setStatus(waiting() ? "sync" : "ok"); };
+  function queue(key) {
+    if (!on || leaving) return;
+    edits.set(key, (edits.get(key) || 0) + 1);
+    if (user) { const d = loadDirty(); d.add(key); saveDirty(d); if (opened && status === "ok") setStatus("sync"); } else early.add(key);
     clearTimeout(timer); timer = setTimeout(flush, 1500);
   }
   async function serialize(key, val) {
     if (val && key.startsWith("gal:") && val.blob) { const { blob, ...rest } = val; return { ...rest, img: await Store.blobToDataURL(blob) }; }
     return val;
   }
-  async function flush() {
-    if (!user || busy) { if (user) { clearTimeout(timer); timer = setTimeout(flush, 2000); } return; }
-    const dirty = loadDirty(); if (!dirty.size && !pending.size) return;
-    busy = true; setStatus("sync");
-    const local = new Map(Store.localEntries());
-    const keys = [...new Set([...dirty, ...pending.keys()])]; pending.clear();
-    try {
-      for (let i = 0; i < keys.length; i += 20) {
-        const rows = [];
-        for (const k of keys.slice(i, i + 20)) { const v = local.has(k) ? await serialize(k, local.get(k)) : null; rows.push({ user_id: user.id, key: k, value: v, deleted: v === null }); }
-        const { error } = await sb.from("journal_kv").upsert(rows, { onConflict: "user_id,key" });
-        if (error) throw error;
-        const d = loadDirty(); rows.forEach(r => d.delete(r.key)); saveDirty(d);
-      }
-      setStatus("ok");
-    } catch (e) { console.warn("sync push", e); keys.forEach(k => pending.set(k, 1)); setStatus("err"); clearTimeout(timer); timer = setTimeout(flush, 15000); }
-    busy = false;
+  /* 兩部電腦都改過設定時，逐項合併：只有這邊改過的項目才會蓋過雲端；新股和外匯紀錄逐筆合併，不會互相覆蓋 */
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const idOf = x => x && (x.k || x.x) || JSON.stringify(x);
+  function mergeList(base, mine, theirs) {
+    const B = new Set((base || []).map(idOf)), M = new Set((mine || []).map(idOf)), T = new Set((theirs || []).map(idOf));
+    return [...(theirs || []).filter(x => M.has(idOf(x)) || !B.has(idOf(x))), ...(mine || []).filter(x => !T.has(idOf(x)) && !B.has(idOf(x)))];
   }
-  async function pull() {
-    if (!user) return;
-    const since = localStorage.getItem(syncKey());
-    let q = sb.from("journal_kv").select("key,value,deleted,updated_at").order("updated_at").limit(500);
-    if (since) q = q.gt("updated_at", since);
+  function mergeSettings(base, mine, theirs, mineWins) {
+    if (!theirs) return mine; if (!mine) return theirs;
+    const B = base || {}, out = {};
+    const pick = (b, m, t) => same(m, t) ? m : base ? (same(m, b) ? t : m) : mineWins ? (m === undefined ? t : m) : (t === undefined ? m : t);
+    for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+      let v;
+      if (k === "ibkrFx") v = mergeList(B[k], mine[k], theirs[k]);
+      else if (k === "ipo") { v = {}; for (const a of new Set([...Object.keys(mine[k] || {}), ...Object.keys(theirs[k] || {})])) { const l = mergeList((B[k] || {})[a], (mine[k] || {})[a], (theirs[k] || {})[a]); if (l.length) v[a] = l; } }
+      else if (["futuImp", "colMaps", "fundCls", "instruments"].includes(k)) { v = {}; for (const a of new Set([...Object.keys(mine[k] || {}), ...Object.keys(theirs[k] || {})])) { const x = pick((B[k] || {})[a], (mine[k] || {})[a], (theirs[k] || {})[a]); if (x !== undefined) v[a] = x; } }
+      else v = pick(B[k], mine[k], theirs[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  const get = async q => { const { data, error } = await q; if (error) throw error; return data; };
+  async function settingsForUpload(mine) {
+    const row = (await get(sb.from(TBL).select("value,deleted").eq("key", "settings")))[0], theirs = row && !row.deleted ? row.value : null;
+    const out = mergeSettings(await Store.meta("settingsBase"), mine, theirs, !!ls.get(syncKey()));
+    if (!same(out, mine)) { Store.applyRemote("settings", out); Store.notify("all"); }
+    return out;
+  }
+  const heavy = k => /^(gal|shot|file):/.test(k);
+  const batches = (keys, n) => { const out = []; let cur = []; for (const k of keys) { if (heavy(k)) out.push([k]); else { cur.push(k); if (cur.length === n) { out.push(cur); cur = []; } } } if (cur.length) out.unshift(cur); return out; };
+  async function flush() {
+    if (!user || !opened) return true;
+    if (busy) { clearTimeout(timer); timer = setTimeout(flush, 1000); return false; }
+    const dirty = loadDirty(); if (!dirty.size) { settle(); return true; }
+    busy = true; setStatus("sync"); let ok = true;
     try {
-      let changed = false, last = since;
-      for (;;) {
-        const { data, error } = await (last ? q.gt("updated_at", last) : q);
-        if (error) throw error;
-        const dirty = loadDirty();
-        for (const r of data) { if (!dirty.has(r.key) && !pending.has(r.key)) { Store.applyRemote(r.key, r.deleted ? null : r.value); changed = true; } last = r.updated_at; }
-        if (data.length < 500) break;
-        q = sb.from("journal_kv").select("key,value,deleted,updated_at").order("updated_at").limit(500);
+      for (const keys of batches([...dirty], 20)) {
+        const ver = new Map(keys.map(k => [k, edits.get(k)])), local = new Map(Store.localEntries()), rows = [];
+        for (const k of keys) { let v = local.has(k) ? await serialize(k, local.get(k)) : null; if (k === "settings" && v) v = await settingsForUpload(v); rows.push({ user_id: user.id, key: k, value: v, deleted: v === null }); }
+        const done = await get(sb.from(TBL).upsert(rows, { onConflict: "user_id,key" }).select("key,updated_at"));
+        (done || []).forEach(x => seen.set(x.key, x.updated_at));
+        const st = rows.find(x => x.key === "settings"); if (st) await Store.meta("settingsBase", JSON.parse(JSON.stringify(st.value)));
+        const d = loadDirty(); keys.forEach(k => { if (edits.get(k) === ver.get(k)) d.delete(k); }); saveDirty(d);
+        window.dispatchEvent(new Event("cloudstatus"));
       }
-      if (last) localStorage.setItem(syncKey(), last);
+      lastErr = ""; status = "sync"; settle();
+    } catch (e) { ok = false; console.warn("sync push", e); lastErr = "上載失敗"; setStatus("err"); clearTimeout(timer); timer = setTimeout(flush, 15000); }
+    busy = false;
+    if (ok && loadDirty().size) { clearTimeout(timer); timer = setTimeout(flush, 300); }
+    return ok && !loadDirty().size;
+  }
+  /* 先讀「哪些項目有更新」，再分批下載內容。每次由上次的位置前 60 秒重讀，避免漏掉剛好同一時間寫入的項目 */
+  const pull = () => pulling = pulling || pullNow().finally(() => { pulling = null; });
+  async function pullNow() {
+    if (!user) return false;
+    try {
+      const changedRows = new Map(); let from = cursor ? new Date(Date.parse(cursor) - 60000).toISOString() : null, last = cursor;
+      for (;;) {
+        let q = sb.from(TBL).select("key,deleted,updated_at"); if (from) q = q.gte("updated_at", from);
+        const data = await get(q.order("updated_at").order("key").limit(1000));
+        for (const r of data) { if (seen.get(r.key) !== r.updated_at) changedRows.set(r.key, r); if (!last || r.updated_at > last) last = r.updated_at; }
+        const end = data.length ? data[data.length - 1].updated_at : null;
+        if (data.length < 1000 || end === from) break; from = end;
+      }
+      let changed = false; const take = (k, v, at) => { if (!loadDirty().has(k)) { Store.applyRemote(k, v); changed = true; } seen.set(k, at); };
+      const live = []; for (const r of changedRows.values()) if (r.deleted) take(r.key, null, r.updated_at); else live.push(r.key);
+      let got = 0;
+      for (const keys of batches(live, 50)) {
+        for (const r of await get(sb.from(TBL).select("key,value,deleted,updated_at").in("key", keys))) {
+          if (r.key === "settings" && !r.deleted) {
+            if (loadDirty().has("settings")) continue; // 上載時會合併
+            await Store.meta("settingsBase", r.value);
+          }
+          take(r.key, r.deleted ? null : r.value, r.updated_at);
+        }
+        got += keys.length; if (!opened) gate(`下載你的資料中… ${got} / ${live.length}`, "wait");
+      }
+      cursor = last; if (last) ls.set(syncKey(), last);
       if (changed) Store.notify("all");
-      if (status !== "sync") setStatus("ok");
+      if (lastErr !== "上載失敗") { lastErr = ""; if (!busy) { status = "sync"; settle(); } }
       return true;
-    } catch (e) { console.warn("sync pull", e); setStatus("err"); return false; }
+    } catch (e) { console.warn("sync pull", e); lastErr = "下載失敗"; setStatus("err"); return false; }
   }
   async function firstSync() {
-    // Merge: anything local that the cloud doesn't have yet gets uploaded.
-    const { data, error } = await sb.from("journal_kv").select("key");
-    if (error) throw error;
-    const remote = new Set(data.map(r => r.key)), d = loadDirty();
+    // 這部電腦第一次登入：先下載雲端資料，再補上雲端沒有的本機資料
+    const remote = new Set(); let after = "";
+    for (;;) { const data = await get(sb.from(TBL).select("key").gt("key", after).order("key").limit(1000)); data.forEach(r => remote.add(r.key)); if (data.length < 1000) break; after = data[data.length - 1].key; }
+    const d = new Set(), had = Store.state.settings; // 雲端已有的項目以雲端為準
     for (const [k] of Store.localEntries()) if (!remote.has(k)) d.add(k);
     saveDirty(d);
-    await pull(); await flush();
+    if (!await pull()) throw new Error("pull");
+    if (had && remote.has("settings")) { const m = mergeSettings(null, had, Store.state.settings, false); if (!same(m, Store.state.settings)) { Store.saveSettings(m); Store.notify("all"); } }
   }
-  function gate(msg) {
+  async function wipeLocal() {
+    leaving = true; clearTimeout(timer); await Store.clearLocal();
+    try { Object.keys(localStorage).filter(k => k.startsWith("tj.")).forEach(ls.del); } catch {}
+  }
+  function gate(msg, mode) {
     let o = document.getElementById("login-gate");
     if (!o) {
       o = document.createElement("div"); o.id = "login-gate";
@@ -1164,41 +1238,65 @@ const Cloud = window.Cloud = (() => {
         <input id="lg-pw" type="password" placeholder="密碼 (至少 6 字)" required minlength="6" autocomplete="current-password" style="padding:10px;border-radius:6px;border:1px solid #444;background:#0f1115;color:#eee">
         <button id="lg-in" type="submit" style="padding:10px;border:0;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer">登入</button>
         <button id="lg-up" type="button" style="padding:10px;border:1px solid #555;border-radius:6px;background:none;color:#ccc;cursor:pointer">首次使用：建立帳戶</button>
-        <div id="lg-msg" style="font-size:13px;color:#f87171;min-height:18px"></div></form>`;
+        <div id="lg-msg" role="status" style="font-size:13px;line-height:1.6;color:#f87171;min-height:18px"></div>
+        <button id="lg-retry" type="button" style="display:none;padding:10px;border:0;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer">重試</button>
+        <button id="lg-other" type="button" style="display:none;padding:10px;border:1px solid #555;border-radius:6px;background:none;color:#ccc;cursor:pointer">改用另一個帳戶</button></form>`;
       document.body.appendChild(o);
       const em = () => o.querySelector("#lg-email").value.trim(), pw = () => o.querySelector("#lg-pw").value;
       const m = t => o.querySelector("#lg-msg").textContent = t;
+      o.querySelector("#lg-retry").onclick = () => location.reload();
+      o.querySelector("#lg-other").onclick = async () => { await sb.auth.signOut({ scope: "local" }); location.reload(); };
       o.querySelector("form").onsubmit = async e => { e.preventDefault(); m("登入中…"); const { error } = await sb.auth.signInWithPassword({ email: em(), password: pw() }); if (error) m(error.message); };
       o.querySelector("#lg-up").onclick = async () => { if (!em() || pw().length < 6) return m("請輸入 Email 和至少 6 字密碼"); m("建立中…"); const { data, error } = await sb.auth.signUp({ email: em(), password: pw() }); if (error) return m(error.message); if (!data.session) m("已寄出確認電郵，確認後再登入。"); };
     }
     o.querySelector("#lg-msg").textContent = msg || "";
+    o.querySelector("#lg-msg").style.color = mode === "wait" ? "#9ecbff" : "#f87171";
+    ["#lg-email", "#lg-pw", "#lg-in", "#lg-up"].forEach(x => o.querySelector(x).style.display = mode ? "none" : "");
+    o.querySelector("#lg-retry").style.display = o.querySelector("#lg-other").style.display = mode === "retry" ? "" : "none";
     o.style.display = "flex";
   }
   async function onSession(session) {
     const u = session && session.user;
-    if (!u) { user = null; setStatus("off"); gate(); return; }
+    if (leaving) return;
+    if (!u) { user = null; opened = false; setStatus("off"); gate(); return; }
     if (user && user.id === u.id) return;
-    user = u; const g = document.getElementById("login-gate"); if (g) g.style.display = "none";
-    setStatus("sync");
-    try { if (localStorage.getItem(syncKey())) { await pull(); await flush(); } else await firstSync(); } catch (e) { console.warn(e); setStatus("err"); }
+    // 這部電腦的資料屬於另一個帳戶：先清走，兩個帳戶的資料不會混在一起
+    let owner = ls.get(OWNER);
+    if (!owner) try { const k = Object.keys(localStorage).filter(x => x.startsWith("tj.cloud.last.")).map(x => x.slice(14)); owner = k.includes(u.id) ? u.id : k[0]; } catch {}
+    if (owner && owner !== u.id) {
+      let left = 0; try { left = JSON.parse(ls.get("tj.cloud.dirty." + owner) || "[]").length; } catch {}
+      if (left && !confirm(`這部電腦有另一個帳戶的 ${left} 項改動還未上載。繼續登入會清除這些改動。要繼續嗎？`)) { await sb.auth.signOut({ scope: "local" }); location.reload(); return; }
+      await wipeLocal(); location.reload(); return;
+    }
+    user = u; ls.set(OWNER, u.id); cursor = ls.get(syncKey()); setStatus("sync");
+    const known = !!cursor, show = () => { opened = true; const g = document.getElementById("login-gate"); if (g) g.style.display = "none"; };
+    if (known) { const d = loadDirty(); early.forEach(k => d.add(k)); saveDirty(d); early.clear(); show(); await pull(); await flush(); return; }
+    gate("下載你的資料中…", "wait");
+    try { await firstSync(); early.clear(); show(); await flush(); if (!ls.get(syncKey())) await pull(); }
+    catch (e) { console.warn(e); user = null; setStatus("err"); gate("未能下載你的資料。你的雲端資料沒有改動，請檢查網絡後重試。", "retry"); }
   }
   async function start() {
     if (!on) return;
-    gate("連線中…");
+    gate("連線中…", "wait");
     try {
       const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
       sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    } catch (e) { gate("無法連線雲端，請檢查網絡後重新整理。"); return; }
+    } catch (e) { gate("無法連線雲端，請檢查網絡後重試。", "retry"); return; }
     const { data } = await sb.auth.getSession();
     await onSession(data.session);
     sb.auth.onAuthStateChange((_e, s) => setTimeout(() => onSession(s), 0));
-    setInterval(() => { if (user && document.visibilityState === "visible") pull(); }, 20000);
+    setInterval(() => { if (user && document.visibilityState === "visible" && opened) pull(); }, 20000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && user) pull(); });
     window.addEventListener("online", () => { if (user) { pull(); flush(); } });
-    window.addEventListener("beforeunload", () => { if (pending.size) flush(); });
+    window.addEventListener("beforeunload", e => { if (user && opened && !leaving && waiting()) { flush(); e.preventDefault(); e.returnValue = ""; } });
   }
-  async function signOut() { await flush(); if (sb) await sb.auth.signOut(); location.reload(); }
-  return { queue, start, signOut, pull, flush, get enabled() { return on; }, get user() { return user; } };
+  async function syncNow() { if (!user) return false; for (let i = 0; busy && i < 60; i++) await new Promise(r => setTimeout(r, 500)); return await pull() && await flush(); }
+  async function signOut() {
+    if (!sb) return;
+    if (!await syncNow() && waiting() && !confirm(`還有 ${waiting()} 項改動未上載到雲端。現在登出會失去這些改動。仍然登出嗎？`)) return;
+    await wipeLocal(); try { await sb.auth.signOut({ scope: "local" }); } catch {} location.reload();
+  }
+  return { queue, start, signOut, pull, flush, syncNow, waiting, mergeSettings, has: k => opened && !loadDirty().has(k), get info() { return { status, lastOk, lastErr }; }, get enabled() { return on; }, get user() { return opened ? user : null; } };
 })();
 
 /* ===== App ===== */
@@ -2526,7 +2624,7 @@ function pageProgress(c, banner) {
 function pageConfig(c) {
   const st = settings();
   const roots = [...new Set([...Object.keys(st.instruments), ...App.trades.map(t => t.root)])].sort();
-  c.innerHTML = `<div class="grid g-2">
+  c.innerHTML = `<div class="card" id="cloud-card" style="margin-bottom:18px"></div><div class="grid g-2">
     <div class="card"><div class="card-h"><h3>Commissions & risk by instrument</h3></div><div class="card-b">
       <p class="small t2" style="margin-top:0">Every symbol you import gets its own row. <b>Commission</b> is round-turn, per contract (futures) or per share (stocks), and is only used when your export has no commission column. <b>Default risk</b> is in points, or price per share for stocks, and is used for R when a trade has no stop entered. <b>${esc(curLabel())} per point</b> is what a 1-point move is worth for one contract; it's 1 for stocks.</p><p class="small muted inst-swipe">Swipe the table sideways to see all columns.</p>
       <table class="tbl"><thead><tr><th>Instrument</th><th class="r">Commission ${esc(curLabel())}</th><th class="r">Default risk</th><th class="r">${esc(curLabel())} per point</th></tr></thead><tbody>
@@ -2547,12 +2645,13 @@ function pageConfig(c) {
     <div class="card"><div class="card-h"><h3>Emotion tags</h3></div><div class="card-b"><label class="f">One per line<textarea id="cfg-emotions" style="min-height:110px">${esc(st.emotions.join("\n"))}</textarea></label></div></div>
     </div>
     <div class="card"><div class="card-h"><h3>Your data</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
-      <div class="t2 small">${Cloud.user ? "Your journal syncs to your cloud account (" + esc(Cloud.user.email) + "), so it's there on any computer where you log in." : Store.mode === "idb" ? "Your journal is saved privately in this browser — nothing is uploaded anywhere. Export a backup regularly (it includes your screenshots), and use it to move your journal to another computer." : "Storage isn't available here — data will be lost when you close the page. Export a backup."}
+      <div class="t2 small">${Cloud.user ? "資料已同步到雲端帳戶。仍建議定期匯出備份，備份包括圖片和原始檔案。" : Store.mode === "idb" ? "Your journal is saved privately in this browser — nothing is uploaded anywhere. Export a backup regularly (it includes your screenshots), and use it to move your journal to another computer." : "Storage isn't available here — data will be lost when you close the page. Export a backup."}
       ${App.fills.length} executions · ${App.allTrades.length} trades · ${Object.keys(Store.state.days).length} days</div>
       <div class="row"><button class="btn" id="cfg-backup">Export backup (JSON)</button><label class="btn">Restore backup<input type="file" id="cfg-restore" accept=".json,application/json" hidden></label><button class="btn" id="cfg-csv">Export trades (CSV)</button></div>
       <div class="row"><input class="inp" id="cfg-del-confirm" placeholder="Type DELETE to wipe all data"><button class="btn danger" id="cfg-del">Delete all data</button></div>
     </div></div>
   </div>`;
+  drawCloudCard();
   $$("[data-inst]", c).forEach(inp => inp.onchange = () => {
     const [r, k] = inp.dataset.inst.split("|"); const ins = { ...settings().instruments };
     ins[r] = { ...(ins[r] || {}), [k]: inp.value.trim() === "" ? "" : +inp.value };
@@ -2573,8 +2672,59 @@ function pageConfig(c) {
     for (const d of Object.keys(Store.state.days)) Store.deleteDay(d);
     Object.keys(Store.state.shots).forEach(id => Store.saveShot(id, null));
     for (const n of Object.keys(Store.state.notes)) Store.deleteNote(n);
+    Object.keys(Store.state.gallery).forEach(id => Store.deleteGallery(id));
+    Object.keys(Store.state.files).forEach(id => Store.deleteFile(id));
+    { const { ipo, ibkrFx, futuImp, ...rest } = settings(); Store.saveSettings(rest); }
     recompute(); UI.toast("All trade data deleted");
   };
+}
+
+/* ---------- 雲端儲存狀態及原始檔案 ---------- */
+const fmtSize = n => n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB";
+const stamp = d => { d = new Date(d); return isoD(d).replace(/-/g, "/") + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+function cloudLine() {
+  const n = Cloud.waiting(), i = Cloud.info;
+  if (!Cloud.user) return Cloud.enabled ? "未登入" : "這個版本沒有登入功能，資料只在這個瀏覽器。";
+  return i.status === "err" ? `未能同步，會自動重試。${n ? `還有 ${n} 項未上載，請勿登出或清除瀏覽器資料。` : ""}` : n ? `同步中，還有 ${n} 項未上載。請先不要關閉網頁。` : `全部已儲存到雲端。${i.lastOk ? "上次檢查：" + stamp(i.lastOk) : ""}`;
+}
+function drawCloudCard() {
+  const el = $("#cloud-card"); if (!el) return;
+  const S = Store.state, files = Object.entries(S.files).sort((a, b) => b[1].added.localeCompare(a[1].added)), ipo = Object.values(settings().ipo || {}).reduce((a, l) => a + new Set(l.map(e => e.s || e.k)).size, 0);
+  const imgs = Object.keys(S.gallery).length + Object.keys(S.shots).length, kv = (k, v) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  el.innerHTML = `<div class="card-h"><h3>雲端儲存</h3><span class="spacer"></span>${Cloud.user ? `<button class="btn sm" id="cl-now">立即同步</button>` : ""}</div><div class="card-b" style="display:flex;flex-direction:column;gap:14px">
+    <div><b id="cl-line">${esc(cloudLine())}</b>${Cloud.user ? `<div class="small t2" style="margin-top:4px;overflow-wrap:anywhere">在任何電腦用 ${esc(Cloud.user.email)} 登入，就可以看到以下所有資料。登出時會清除該電腦上的資料，雲端的不受影響。</div>` : ""}</div>
+    <div class="kv">${kv("成交", App.fills.length.toLocaleString())}${kv("新股", ipo)}${kv("交易日", Object.keys(S.days).length)}${kv("筆記", Object.keys(S.notes).length)}${kv("圖片", imgs)}${kv("原始檔案", files.length)}</div>
+    <div><div class="row" style="margin-bottom:8px"><b>原始檔案</b><span class="spacer"></span><label class="btn sm">儲存檔案<input type="file" id="cl-add" multiple hidden accept=".csv,.txt,.tsv,.json,.xlsx,.xls,.pdf"></label></div>
+    <div class="small t2" style="margin-bottom:8px">匯入交易時，原始檔案會自動儲存在這裡。「儲存檔案」只保存檔案，不會匯入交易。</div>
+    ${files.length ? `<div id="cl-files">${files.map(([id, f]) => `<div class="row" style="border-top:1px solid var(--border);padding:9px 0;gap:8px"><div style="flex:1 1 130px;min-width:0"><div style="overflow-wrap:anywhere"><b>${esc(f.name)}</b></div><div class="small muted">${stamp(f.added)} · ${fmtSize(f.size)}${f.account ? " · " + esc(f.account) : ""}${Cloud.user ? Cloud.has("file:" + id) ? " · 已在雲端" : " · 等候上載" : ""}</div></div><button class="btn sm" data-fdl="${id}">下載</button><button class="btn sm" data-fdel="${id}">刪除</button></div>`).join("")}</div>` : `<div class="small muted">未有檔案。以前匯入過的檔案沒有保留原檔，可以用「儲存檔案」補回。</div>`}</div>
+    <div class="small muted">不會上載：Twelve Data key（只留在每部電腦，登出時清除）；下載過的股價資料（公開市場資料，留在該電腦）。</div></div>`;
+  const now = $("#cl-now", el); if (now) now.onclick = async () => { now.disabled = true; UI.toast(await Cloud.syncNow() ? "已同步" : "未能完成同步，會自動重試"); drawCloudCard(); };
+  $("#cl-add", el).onchange = async e => { const r = await archiveFiles([...e.target.files].map(f => ({ name: f.name, raw: f }))); if (r) UI.toast(r.n ? `已儲存 ${r.n} 個檔案` : "這些檔案已經儲存過"); drawCloudCard(); };
+  $$("[data-fdl]", el).forEach(b => b.onclick = async () => {
+    try { const f = Store.state.files[b.dataset.fdl], blob = await Store.readFile(b.dataset.fdl), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    catch (e) { UI.toast("未能讀取這個檔案"); }
+  });
+  $$("[data-fdel]", el).forEach(b => b.onclick = () => { const f = Store.state.files[b.dataset.fdel]; if (f && confirm(`刪除原始檔案「${f.name}」？所有電腦都會刪除。已匯入的交易不受影響。`)) { Store.deleteFile(b.dataset.fdel); drawCloudCard(); } });
+}
+window.addEventListener("cloudstatus", () => { const e = $("#cl-line"); if (!e) return; e.textContent = cloudLine(); if (!Cloud.waiting() && /等候上載/.test($("#cloud-card").textContent)) drawCloudCard(); });
+const MAX_FILE = 15 * 1048576;
+async function archiveFiles(list, account) {
+  let n = 0;
+  for (const s of list) {
+    const blob = s.raw || new Blob([s.text], { type: "text/plain" });
+    if (blob.size > MAX_FILE) { UI.toast(`「${s.name}」超過 15 MB，沒有儲存原檔`); continue; }
+    try { if ((await Store.saveFile(blob, { name: s.raw ? s.name : "貼上的文字 " + stamp(new Date()).replace(/[/:]/g, "-") + ".txt", type: blob.type || "", account: account || "" })).isNew) n++; }
+    catch (e) { console.warn("archive", e); UI.toast(`未能儲存「${s.name}」的原檔`); return null; }
+  }
+  return { n };
+}
+/* 匯入成功時順便儲存原始檔案；沒有新成交時也可以只儲存檔案 */
+function archiveOnImport(sources) {
+  const go = $("#imp-go"); if (!go) return; const acct = () => ($("#imp-acct") ? $("#imp-acct").value.trim() : "");
+  if (!go.disabled) { let done = false; const a = acct(); go.addEventListener("click", () => { if (!done) { done = true; archiveFiles(sources, a); } }); return; }
+  const b = document.createElement("button"); b.className = "btn"; b.id = "imp-keep"; b.textContent = "只儲存原始檔案";
+  b.onclick = async () => { const r = await archiveFiles(sources, acct()); if (r) { UI.toast(r.n ? "已儲存原始檔案" : "這個檔案已經儲存過"); closeModal(); if ($("#cloud-card")) drawCloudCard(); } };
+  go.before(b);
 }
 
 /* ---------- Export / backup ---------- */
@@ -2985,7 +3135,7 @@ function boot() {
   if (Cloud.enabled) {
     const bar = document.createElement("div"); bar.id = "cloud-bar";
     bar.innerHTML = '<span id="cloud-status"></span><button id="cloud-out">登出</button>';
-    $(".side-foot").appendChild(bar); $("#cloud-out").onclick = () => Cloud.signOut();
+    $("#store-status").style.display = "none"; $(".side-foot").appendChild(bar); $("#cloud-out").onclick = () => Cloud.signOut();
   }
 }
 document.addEventListener("DOMContentLoaded", boot);
@@ -3040,7 +3190,8 @@ function restoreBackup(file) {
     for (const [id, nt] of Object.entries(o.notes || {})) if (!Store.state.notes[id]) Store.saveNote(id, nt);
     for (const [id, g] of Object.entries(o.gallery || {})) if (Store.importGallery(id, g)) imgs++;
     for (const [id, sh] of Object.entries(o.shots || {})) if (!Store.state.shots[id]) Store.saveShot(id, sh);
-    if (o.settings && !Store.state.settings) Store.saveSettings(o.settings);
+    for (const [id, f] of Object.entries(o.files || {})) Store.importFile(id, f);
+    if (o.settings) Store.saveSettings(Cloud.mergeSettings(null, Store.state.settings, o.settings, true));
     recompute(); UI.toast(`Restored ${n} days${imgs ? " and " + imgs + " images" : ""}`);
   }).catch(e => UI.toast("Couldn't restore: " + e.message));
 }
@@ -3524,7 +3675,7 @@ function openImport(tab = "csv") {
 }
 async function readFiles(files) {
   pending = null; App.impKeepSusp = false; const sources = [];
-  for (const f of files) { try { sources.push({ name: f.name, text: Imp.decodeBytes(await f.arrayBuffer()) }); } catch { sources.push({ name: f.name, text: await f.text() }); } }
+  for (const f of files) { try { sources.push({ name: f.name, raw: f, text: Imp.decodeBytes(await f.arrayBuffer()) }); } catch { sources.push({ name: f.name, raw: f, text: await f.text() }); } }
   if (sources.length) { App.guideOpen = false; const d = $("#guide-d"); if (d) d.open = false; }
   analyze(sources);
 }
@@ -3587,7 +3738,8 @@ function applyConn(m) {
   for (const [d, doc] of Object.entries(touch)) { doc.journal = doc.journal || {}; doc.ann = doc.ann || {}; Store.saveDay(d, doc); }
   if (m.fx.length) Store.saveSettings({ ...settings(), ibkrFx: [...(settings().ibkrFx || []), ...m.fx] });
 }
-function analyze(sources, manualBySource = {}) {
+function analyze(sources, manualBySource = {}) { analyzeSources(sources, manualBySource); archiveOnImport(sources); }
+function analyzeSources(sources, manualBySource = {}) {
   { const js = sources.find(x => Core.isConnJSON(x.text)); if (js) return analyzeConn(js); const fu = sources.find(x => Core.isFutuCSV(x.text)); if (fu) return analyzeFutu(fu); const ca = sources.find(x => Core.isFutuCash(x.text)); if (ca) return analyzeFutuCash(ca); }
   const base = { accountOverride: $("#imp-acct").value.trim() || null, fallbackDate: $("#imp-date").value, saved: settings().colMaps || {} };
   const manual = { ...((pending && pending.manual) || {}), ...manualBySource };
@@ -3740,8 +3892,8 @@ const AutoReview = window.AutoReview = (() => {
   const getKey = () => { try { return localStorage.getItem(LS.key) || ""; } catch { return ""; } };
   const setKey = k => { try { k ? localStorage.setItem(LS.key, k.trim()) : localStorage.removeItem(LS.key); } catch {} };
   const OLD_SKIP = "VOO,QQQ,TQQQ,SPYM,SPYL,QQQM,VUAA";   // 舊預設，沒有改過的話自動換成新清單
-  const cfg = () => { try { const c = { ...DEF_CFG, ...JSON.parse(localStorage.getItem(LS.cfg) || "{}") }; if (c.skip === OLD_SKIP) c.skip = DEF_CFG.skip; return c; } catch { return { ...DEF_CFG }; } };
-  const setCfg = p => { try { localStorage.setItem(LS.cfg, JSON.stringify({ ...cfg(), ...p })); } catch {} };
+  const cfg = () => { try { const c = { ...DEF_CFG, ...JSON.parse(localStorage.getItem(LS.cfg) || "{}"), ...(settings().autoCfg || {}) }; if (c.skip === OLD_SKIP) c.skip = DEF_CFG.skip; return c; } catch { return { ...DEF_CFG }; } };
+  const setCfg = p => saveSettingsPatch({ autoCfg: { ...cfg(), ...p } });
   const skipSet = () => new Set(String(cfg().skip || "").toUpperCase().split(/[\s,]+/).filter(Boolean));
 
   /* ---------- 股價快取（獨立的 IndexedDB，不會同步到雲端） ---------- */
