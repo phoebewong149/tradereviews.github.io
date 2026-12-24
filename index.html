@@ -372,6 +372,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .btn.small{padding:4px 10px;font-size:12.5px}
 .stop-box{border:1px solid var(--border);border-radius:12px;padding:12px 14px}
 .side-tag{white-space:nowrap;flex:none}
+.ip-m{display:none}@media (max-width:860px){.ip-kpi>.kpi:first-child{grid-column:1/-1}.ip-kpi .val{font-size:20px}.ip-d{display:none}.ip-m{display:block}#ip-list .tbl th,#ip-list .tbl td,#ip-year .tbl th,#ip-year .tbl td{padding-left:4px;padding-right:4px;white-space:normal}#ip-list .ip-m{line-height:1.5}#ip-list .tbl td.r,#ip-list .tbl th.r{white-space:nowrap;font-size:12.5px}#ip-list .card-h{flex-direction:column;align-items:stretch}}
 .st-tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;white-space:nowrap;background:var(--accent-soft);color:var(--accent)}.st-cross{background:var(--loss-bg);color:var(--loss)}.more-btn{display:none}
 #cloud-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--side-text)}
 #cloud-out{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:7px;padding:5px 12px;cursor:pointer;white-space:nowrap}
@@ -763,6 +764,35 @@ const Core = (() => {
     return out;
   }
 
+  /* ---------- 富途資金明細 CSV：只取新股申購和同一代碼的買賣 ---------- */
+  const isFutuCash = t => { const h = String(t).replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0]; return ["交易類型", "代碼", "金額", "餘額", "創建時間"].every(x => h.includes(x)); };
+  function parseFutuCash(text, have = []) {
+    const rows = parseCSV(String(text).replace(/^\uFEFF/, "")).filter(r => r.some(x => String(x).trim())), H = rows[0].map(x => String(x).trim()), at = n => H.indexOf(n), body = rows.slice(1);
+    const I = { ty: at("交易類型"), s: at("代碼"), nm: at("名稱"), v: at("金額"), b: at("餘額"), cur: at("幣種"), t: at("創建時間") }, n = v => { const x = String(v || "").replace(/[,+\s]/g, ""); return x === "" ? NaN : +x; };
+    const all = [], seen = {}; let bad = 0;
+    body.forEach(r => {
+      const ty = String(r[I.ty] || "").trim(), sym = String(r[I.s] || "").trim().toUpperCase(), t = String(r[I.t] || "").trim(), v = n(r[I.v]);
+      if (!isFinite(v) || !/^\d{4}\/\d\d\/\d\d \d\d:\d\d:\d\d$/.test(t)) { bad++; return; }
+      if (!sym || !/^(新股申購|股票買入|股票賣出)/.test(ty)) return;
+      const base = ["ipo", ty, sym, r[I.v], r[I.b], t].join("|"), occ = seen[base] = (seen[base] || 0) + 1;
+      all.push({ k: hash(base + "|" + occ), ty, s: sym, nm: String(r[I.nm] || "").trim(), v, cur: String(r[I.cur] || "HKD").trim(), t: t.replace(/\//g, "-").replace(" ", "T") });
+    });
+    const codes = new Set([...have, ...all].filter(x => x.ty.startsWith("新股")).map(x => x.s)), old = new Set(have.map(x => x.k)), ev = all.filter(x => codes.has(x.s));
+    return { rows: body.length, bad, ev: ev.filter(x => !old.has(x.k)), dup: ev.filter(x => old.has(x.k)).length, codes: new Set(ev.map(x => x.s)).size };
+  }
+  // 每隻新股一筆。中籤成本 = 申請金額 − 退回金額；第一次在市場買入之後的買賣不屬新股
+  function buildIpos(ev, account) {
+    const g = {}, c2 = v => Math.round(v * 100) / 100; ev.forEach(e => (g[e.s] = g[e.s] || []).push(e));
+    return Object.entries(g).filter(([, l]) => l.some(e => e.ty.startsWith("新股"))).map(([sym, l]) => {
+      l = l.slice().sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+      const buy = l.find(e => e.ty === "股票買入成交"), at = buy ? buy.t : "9", ip = l.filter(e => e.ty.startsWith("新股") || (e.ty.startsWith("股票賣出") && e.t < at)), sum = f => c2(ip.filter(f).reduce((a, e) => a + e.v, 0));
+      const app = -sum(e => e.ty === "新股申購申請" || e.ty === "新股申購金額"), ref = sum(e => e.ty === "新股申購返還"), fee = -sum(e => e.ty === "新股申購手續費"), sells = ip.filter(e => e.ty === "股票賣出成交"), sold = sum(e => e.ty === "股票賣出成交"), sfee = -sum(e => e.ty === "股票賣出費用");
+      const cost = c2(app - ref), st = sells.length ? "sold" : !ref ? "wait" : cost < .005 ? "none" : "hold", refE = ip.filter(e => e.ty === "新股申購返還").pop();
+      const other = ip.some(e => !["新股申購申請", "新股申購金額", "新股申購返還", "新股申購手續費", "股票賣出成交", "股票賣出費用"].includes(e.ty));
+      return { a: account, s: sym, nm: (l.find(e => e.nm) || {}).nm || "", cur: l[0].cur, st, app, ref, cost, fee, sold, sfee, mk: !!buy, other, applied: ip[0].t, date: (sells.length ? sells[sells.length - 1] : refE || ip[0]).t, net: st === "sold" ? c2(sold - sfee - cost - fee) : c2(-fee) };
+    });
+  }
+
   /* ---------- Build trades (flat-to-flat, FIFO) ---------- */
   function buildTrades(fills, settings = {}) {
     const groups = {};
@@ -948,7 +978,7 @@ const Core = (() => {
     return { parts, score };
   }
 
-  return { mergeIbkr, isConnJSON, isFutuCSV, parseFutu, clsKey, isFund, fundKind, autoClass, classOf, FX_USD, parseCSV, importFills, buildTrades, enrich, stats, edgeScore, rootOf, pointValue, parseTime, hash, POINT_VALUES, mapHeaders, num };
+  return { mergeIbkr, isConnJSON, isFutuCSV, parseFutu, isFutuCash, parseFutuCash, buildIpos, clsKey, isFund, fundKind, autoClass, classOf, FX_USD, parseCSV, importFills, buildTrades, enrich, stats, edgeScore, rootOf, pointValue, parseTime, hash, POINT_VALUES, mapHeaders, num };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 
@@ -1365,12 +1395,22 @@ const CATS = [["stock", "主動交易"], ["fund", "長線投資"], ["all", "全�
 const STATUS = { full: "完整交易", partial: "部分平倉", open: "未平倉", cross: "跨年持倉" };
 /* 已實現盈虧：有 IBKR 數字就用 IBKR 的（已扣費用），否則用自己計的 */
 const realizedOf = t => t.rp !== null && t.rp !== undefined ? t.rp : t.open ? t.gross : t.net;
+/* 新股完全獨立：沒有買入紀錄的暗盤賣出，或資金明細已有申購紀錄的賣出，只在「新股」頁顯示 */
+function splitIpo(unk, s) {
+  const has = new Set(Object.entries(s.ipo || {}).flatMap(([a, l]) => l.filter(e => e.ty.startsWith("新股")).map(e => a + "|" + e.s)));
+  App.unk = unk.filter(u => !/暗盤/.test(u.ty) && !has.has(u.a + "|" + u.s));
+}
+function ipoData() {
+  const s = settings(), own = Object.entries(s.ipo || {}).flatMap(([a, l]) => Core.buildIpos(l, a)), has = new Set(own.map(x => x.a + "|" + x.s));
+  const miss = Core.buildTrades(App.fills, s).unk.filter(u => /暗盤/.test(u.ty) && !has.has(u.a + "|" + u.s)).map(u => ({ a: u.a, s: u.s, nm: u.nm, cur: u.cur, st: "miss", date: u.t, q: u.q, p: u.p, sold: u.q * u.p, sfee: u.c }));
+  return { own, miss };
+}
 function deriveTrades(s) {
   // 有富途帳戶時，可看全部或單一帳戶；買賣只在同一帳戶內配對（buildTrades 按帳戶分組）
   const accts = [...new Set(App.fills.map(f => f.a))]; App.accts = App.fills.some(f => f.fu) && accts.length > 1 ? accts : [];
   App.acct = App.accts.length ? (accts.includes(App.filters.acct) ? App.filters.acct : "*") : null; App.multi = App.acct === "*";
   App.acctFills = App.acct === null || App.multi ? App.fills : App.fills.filter(f => f.a === App.acct);
-  const built = Core.buildTrades(App.acctFills, s); App.unk = built.unk;
+  const built = Core.buildTrades(App.acctFills, s); splitIpo(built.unk, s);
   for (const t of built) if (t.cross && App.annMap[t.id] && App.annMap[t.id].auto) { const { auto, ...rest } = App.annMap[t.id]; App.annMap[t.id] = rest; }   // 入場在資料之前，自動判斷不適用
   App.allTrades = Core.enrich(built, s, App.annMap).map(t => ({ ...t, gradeV: GRADE_VAL[gradeOf(t.ann)] || null }));
   const c = App.filters.cat || "stock";
@@ -1502,6 +1542,7 @@ function sparkline(trades) {
 
 /* ---------- Layout ---------- */
 const ICONS = {
+  ipo: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
   weekly: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l3 3 5-5"/>',
   dashboard: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   journal: '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h6"/>',
@@ -1515,7 +1556,7 @@ const ICONS = {
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'
 };
-const PAGES = [["dashboard", "Dashboard"], ["journal", "Daily Journal"], ["trades", "Trade Log"], ["weekly", "Weekly Review"], ["reports", "Reports"], ["playbook", "Playbook"], ["progress", "Progress Tracker"], ["config", "Settings"]];
+const PAGES = [["dashboard", "Dashboard"], ["journal", "Daily Journal"], ["trades", "Trade Log"], ["ipo", "新股"], ["weekly", "Weekly Review"], ["reports", "Reports"], ["playbook", "Playbook"], ["progress", "Progress Tracker"], ["config", "Settings"]];
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
 
 function renderShell() {
@@ -1535,7 +1576,7 @@ function renderTopbar(title, showFilters = true) {
   const acctSel = (App.accts || []).length ? `<select class="sel" id="f-acct" aria-label="帳戶">${opt("*", "全部帳戶", App.acct)}${App.accts.map(a => opt(a, a, App.acct)).join("")}</select>` : "";
   const catSel = App.allTrades && App.allTrades.some(t => t.cls !== "stock") ? `<select class="sel" id="f-cat" aria-label="交易分類">${CATS.map(([v, l]) => opt(v, l, f.cat || "stock")).join("")}</select>` : "";
   $("#topbar").innerHTML = `<button class="mnav-btn" aria-label="Open menu" onclick="mnavOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>${title}</h1>
-    ${["config", "playbook"].includes(App.route) || folderOf(App.route) ? "" : acctSel + catSel}
+    ${["config", "playbook", "ipo"].includes(App.route) || folderOf(App.route) ? "" : acctSel + catSel}
     ${showFilters ? `<div class="filters ${App.fOpen ? "open" : ""}">
       <select class="sel" id="f-range" aria-label="Date range">
         ${[["all", "All time"], ["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["ytd", "Year to date"], ["custom", "Custom range"]].map(([v, l]) => opt(v, l, f.range)).join("")}
@@ -1573,7 +1614,7 @@ function renderInner() {
   const r = App.route;
   const fold = folderOf(r);
   const title = fold ? fold[1] : (PAGES.find(p => p[0] === r) || PAGES[0])[1];
-  renderTopbar(title, !fold && !["config", "playbook", "weekly"].includes(r));
+  renderTopbar(title, !fold && !["config", "playbook", "weekly", "ipo"].includes(r));
   if (fold) { pageFolder($("#content"), fold); return; }
   const banner = hasSample() ? `<div class="banner"><span>You're looking at <b>sample data</b>. Import your own trades whenever you're ready.</span><span class="spacer"></span><button class="btn" onclick="removeSample()">Remove sample data</button></div>` : "";
   if (!App.trades.length && App.allTrades && App.allTrades.length && ["dashboard", "journal", "trades", "weekly", "reports", "progress"].includes(r)) {
@@ -1583,7 +1624,7 @@ function renderInner() {
     c.innerHTML = banner + `<div class="card empty"><h2>Import your first trades</h2><p>Export your trade history from your trading platform as a CSV — Rithmic, NinjaTrader, Tradovate, TopstepX, thinkorswim and most others work — and drop it in. Your dashboard, calendar and reports build themselves from there.</p><div class="row" style="justify-content:center"><button class="btn primary" onclick="openImport()">Import trades</button><button class="btn" onclick="loadSample()">Explore with sample data</button></div><p class="small muted" style="margin-top:14px">Everything you add is stored privately in this browser. Nothing is uploaded.</p></div>`;
     return;
   }
-  const pages = { dashboard: pageDashboard, journal: pageJournal, trades: pageTrades, weekly: pageWeekly, reports: pageReports, playbook: pagePlaybook, progress: pageProgress, config: pageConfig };
+  const pages = { dashboard: pageDashboard, journal: pageJournal, trades: pageTrades, ipo: pageIpo, weekly: pageWeekly, reports: pageReports, playbook: pagePlaybook, progress: pageProgress, config: pageConfig };
   (pages[r] || pageDashboard)(c, banner);
 }
 
@@ -1904,7 +1945,7 @@ function allCard() {
   return `<div class="card" id="all-card"><div class="card-h"><h3>全部帳戶已實現盈虧（美元）</h3><span class="small muted">全部日期，不受日期篩選影響</span></div><div class="card-b">
     <div class="score-big ${plClass(sum(A))}" id="all-total">${fmt$(sum(A))}</div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>帳戶</th><th class="r">主動交易</th><th class="r">長線投資</th><th class="r">合計</th></tr></thead><tbody>${App.accts.map(a => row(esc(a), A.filter(t => t.account === a))).join("")}${row("合計", A, true)}</tbody></table></div>
-    <div class="acct-notes small"><p><b>勝率和期望值：</b>合計兩邊主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmt$(sum(st))}。</p><p><b>配對：</b>買入和賣出只在同一帳戶內配對，不會用一個帳戶的買入抵銷另一個帳戶的賣出。</p><p><b>沒有包括：</b>${nU ? `${nU} 筆期初不詳的賣出、` : ""}浮盈虧、股息和利息。</p><p><b>對帳：</b>在上方選單一帳戶，可看部分平倉、跨年持倉、費用和資料核對。固定 1 美元 = 7.8 港元、1 歐元 = 1.12645 美元。</p></div></div></div>`;
+    <div class="acct-notes small"><p><b>勝率和期望值：</b>合計兩邊主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmt$(sum(st))}。</p><p><b>配對：</b>買入和賣出只在同一帳戶內配對，不會用一個帳戶的買入抵銷另一個帳戶的賣出。</p><p><b>沒有包括：</b>新股（見左邊「新股」頁）、${nU ? `${nU} 筆期初不詳的賣出、` : ""}浮盈虧、股息和利息。</p><p><b>對帳：</b>在上方選單一帳戶，可看部分平倉、跨年持倉、費用和資料核對。固定 1 美元 = 7.8 港元、1 歐元 = 1.12645 美元。</p></div></div></div>`;
 }
 /* ---------- 富途帳戶 ---------- */
 function futuCards(short) {
@@ -1920,7 +1961,7 @@ function futuCards(short) {
   return `<div class="card" id="fu-card"><div class="card-h"><h3>${esc(F[0].a)}：已實現盈虧（美元）</h3><span class="small muted">只計這個帳戶，不受日期篩選影響</span></div><div class="card-b">
     <div class="score-big ${plClass(sum(A, realizedOf))}" id="fu-total">${fmt$(sum(A, realizedOf))}</div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>找到買入和賣出</th><th class="r">主動交易</th><th class="r">長線投資</th><th class="r">合計</th></tr></thead><tbody>${row("完整交易", t => t.status === "full")}${row("部分平倉", t => t.status === "partial")}${row("未平倉", t => t.status === "open")}${ys.map(y => row(y + " 年入場", t => t.date.slice(0, 4) === y)).join("")}${row("合計", () => true, true)}</tbody></table></div>
-    <div class="acct-notes small"><p><b>勝率和期望值：</b>只計主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmt$(sum(st, realizedOf))}。</p><p><b>計法：</b>先買先賣，已扣檔案列出的合計費用。富途檔案沒有提供已實現盈虧，所以不能像 IBKR 那樣對數。</p><p><b>沒有包括：</b>${U.length} 筆期初不詳的賣出、股息、利息和浮盈虧。</p><p><b>匯率：</b>固定 1 美元 = 7.8 港元。</p></div></div></div>${short ? "" : `
+    <div class="acct-notes small"><p><b>勝率和期望值：</b>只計主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmt$(sum(st, realizedOf))}。</p><p><b>計法：</b>先買先賣，已扣檔案列出的合計費用。富途檔案沒有提供已實現盈虧，所以不能像 IBKR 那樣對數。</p><p><b>沒有包括：</b>新股（見左邊「新股」頁）、${U.length ? `${U.length} 筆期初不詳的賣出、` : ""}股息、利息和浮盈虧。</p><p><b>匯率：</b>固定 1 美元 = 7.8 港元。</p></div></div></div>${short ? "" : `
   ${clsCard()}
   ${unkCard()}
   <div class="card" id="fu-chk"><div class="card-h"><h3>富途資料核對</h3><span class="small muted">${fmtDate(ts[0].slice(0, 10))} 至 ${fmtDate(ts[ts.length - 1].slice(0, 10))}</span></div><div class="card-b"><div class="kv">${im.rows ? kv("檔案資料行", im.rows) : ""}${kv("成交訂單", ord.size)}${kv("成交行數", F.length)}${im.rows ? kv("分批續行", im.cont) + kv("撤單（不計）", im.cancel) + kv("失敗（不計）", im.fail) : ""}${Object.entries(fee).map(([c, v]) => kv(c + " 合計費用", m(v, sy[c] || c))).join("")}</div>
@@ -1966,6 +2007,44 @@ function pageTrades(c, banner) {
   $("#au-exp", c).onclick = () => AutoReview.exportReview(filtered());
   $("#tag-file", c).onchange = e => { const f = e.target.files[0]; if (f) f.text().then(importSetupTags).catch(err => UI.toast("Couldn't import tags: " + err.message)); e.target.value = ""; };
   bindTradeRows(c, trades.map(t => t.id));
+}
+
+/* ---------- 新股（獨立統計，港元） ---------- */
+const IPO_ST = { sold: "已賣出", hold: "未賣出", wait: "等待結果", none: "未中籤", miss: "缺中籤成本" };
+function pageIpo(c, banner) {
+  const D = ipoData(), F = App.ipoF = App.ipoF || { y: "", a: "", st: "sold" }, every = [...D.own, ...D.miss];
+  const head = `<button class="btn primary" id="ip-imp">匯入富途資金明細</button>`;
+  if (!every.length) { c.innerHTML = banner + `<div class="card empty"><h2>未有新股紀錄</h2><p>匯入富途「資金明細」CSV 後，這裡會列出每次申購、中籤成本和盈虧。</p><div class="row" style="justify-content:center">${head}</div></div>`; $("#ip-imp").onclick = () => openImport(); return; }
+  const hk = x => (Core.FX_USD[x.cur] || (x.cur === "USD" ? 1 : Core.FX_USD.HKD)) / Core.FX_USD.HKD, H = (v, d = 2) => (v < 0 ? "-" : "") + "HK$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const accts = [...new Set(every.map(x => x.a))].sort(), years = [...new Set(every.map(x => x.date.slice(0, 4)))].sort();
+  if (!accts.includes(F.a)) F.a = ""; if (!years.includes(F.y)) F.y = "";
+  const hit = x => (!F.a || x.a === F.a) && (!F.y || x.date.slice(0, 4) === F.y), own = D.own.filter(hit), miss = D.miss.filter(hit), L = [...own, ...miss];
+  const of = k => own.filter(x => x.st === k), sum = (l, f) => l.reduce((a, x) => a + f(x) * hk(x), 0), sold = of("sold").sort((a, b) => a.date < b.date ? -1 : 1), wins = sold.filter(x => x.net > 0).length, decided = own.filter(x => x.st !== "wait"), got = decided.filter(x => x.st !== "none").length;
+  const total = sum(own, x => x.net), sNet = sum(sold, x => x.net), nFee = sum(own.filter(x => x.st !== "sold"), x => x.fee), wait = of("wait"), pct = (a, b) => b ? fmtPct(a / b) : "—";
+  const kpi = (l, v, sub, cls = "", id = "") => `<div class="card kpi"><div><div class="lbl">${l}</div><div class="val ${cls}"${id ? ` id="${id}"` : ""}>${v}</div><div class="sub">${sub}</div></div></div>`;
+  const cnt = k => L.filter(x => x.st === k).length; if (F.st && !cnt(F.st)) F.st = "";
+  const list = L.filter(x => !F.st || x.st === F.st).sort((a, b) => a.date < b.date ? 1 : -1), dash = '<span class="muted">—</span>';
+  const tag = x => `<span class="st-tag ${x.st === "sold" ? "" : "st-partial"}">${IPO_ST[x.st]}</span>`;
+  const mob = x => `<div class="small muted ip-m">${fmtDateShort(x.date)}<br>${x.st === "sold" ? `成本 ${H(x.cost * hk(x), 0)}<br>賣出 ${H(x.sold * hk(x), 0)}` : x.st === "miss" ? `缺成本，賣出 ${H(x.sold * hk(x), 0)}` : `${IPO_ST[x.st]}，申請 ${H(x.app * hk(x), 0)}`}</div>`;
+  const row = x => `<tr><td class="ip-d">${fmtDateShort(x.date)}</td><td><b>${esc(x.s)}</b> ${esc(x.nm)}${x.mk ? `<div class="small muted">之後在市場的買賣不計在內</div>` : ""}${accts.length > 1 && !F.a ? `<div class="small muted">${esc(x.a)}</div>` : ""}${mob(x)}</td><td class="ip-d">${tag(x)}</td><td class="r ip-d">${x.st === "miss" ? dash : H(x.app * hk(x))}</td><td class="r ip-d">${["sold", "hold"].includes(x.st) ? H(x.cost * hk(x)) : dash}</td><td class="r ip-d">${x.sold ? H(x.sold * hk(x)) + (x.q ? `<div class="small muted">${x.q} 股，每股 ${x.p}</div>` : "") : dash}</td><td class="r ip-d">${H(((x.fee || 0) + (x.sfee || 0)) * hk(x))}</td><td class="r">${x.st === "miss" ? '<span class="muted">不詳</span>' : `<b class="${plClass(x.net)}">${H(x.net * hk(x))}</b>`}</td><td class="r">${x.st === "sold" && x.cost > 0 ? `<span class="${plClass(x.net)}">${(x.net >= 0 ? "+" : "") + fmtPct(x.net / x.cost)}</span>` : dash}</td></tr>`;
+  const yr = years.map(y => [y, D.own.filter(x => (!F.a || x.a === F.a) && x.date.slice(0, 4) === y)]).filter(([, l]) => l.length), yrow = (l, x, b) => { const q = x.filter(z => z.st === "sold"), n = sum(x, z => z.net), w = q.filter(z => z.net > 0).length, B = v => b ? `<b>${v}</b>` : v; return `<tr><td>${B(l)}</td><td class="r">${B(x.length)}</td><td class="r">${B(q.length)}</td><td class="r">${B(pct(w, q.length))}</td><td class="r ip-d">${B(H(sum(x.filter(z => z.st !== "sold"), z => z.fee)))}</td><td class="r"><b class="${plClass(n)}">${H(n)}</b></td></tr>`; };
+  const opt = (v, l, k) => `<option value="${esc(v)}"${F[k] === v ? " selected" : ""}>${esc(l)}</option>`;
+  const ds = D.own.map(x => x.applied).sort();
+  c.innerHTML = banner + `<div class="row ip-bar" style="gap:8px;flex-wrap:wrap">${accts.length > 1 ? `<select class="sel" id="ip-a" aria-label="新股帳戶">${opt("", "全部帳戶", "a")}${accts.map(a => opt(a, a, "a")).join("")}</select>` : ""}<select class="sel" id="ip-y" aria-label="年份">${opt("", "全部年份", "y")}${years.map(y => opt(y, y + " 年", "y")).join("")}</select><span class="small muted">以港元計，獨立於其他交易統計</span><span class="spacer"></span>${head}</div>
+  ${own.length ? `<div class="grid g-kpi ip-kpi">${kpi("新股淨盈虧", H(total), "已扣所有手續費", plClass(total), "ip-net")}${kpi("新股勝率", pct(wins, sold.length), `${sold.length} 隻賣出，${wins} 隻賺錢`, "", "ip-win")}${kpi("中籤率", pct(got, decided.length), `${decided.length} 次有結果，中 ${got} 次`, "", "ip-hit")}${kpi("平均每隻", sold.length ? H(sNet / sold.length) : "—", "只計已賣出", plClass(sNet))}${kpi("未中籤等手續費", H(nFee), wait.length ? `包括 ${wait.length} 隻等待結果` : "已計入淨盈虧")}</div>
+  ${sold.length ? `<div class="grid g-2"><div class="card"><div class="card-h"><h3>每隻新股淨盈虧</h3><span class="small muted">按賣出日期</span></div><div class="card-b"><div class="chart-box sm"><canvas id="ip-bars"></canvas></div></div></div><div class="card"><div class="card-h"><h3>累計淨盈虧</h3><span class="small muted">只計已賣出</span></div><div class="card-b"><div class="chart-box sm"><canvas id="ip-cum"></canvas></div></div></div></div>` : ""}` : `<div class="banner"><span>這裡只有缺中籤成本的賣出，暫時計不到盈虧和勝率。</span></div>`}
+  <div class="card" id="ip-list"><div class="card-h"><h3>新股紀錄</h3><div class="seg" id="ip-st">${[["", `全部 (${L.length})`], ...Object.entries(IPO_ST).filter(([k]) => cnt(k)).map(([k, l]) => [k, `${l} (${cnt(k)})`])].map(([v, l]) => `<button data-s="${v}" class="${F.st === v ? "on" : ""}">${l}</button>`).join("")}</div></div><div class="card-b">${F.st === "miss" ? `<div class="small muted" style="margin-bottom:8px">這些是暗盤賣出，訂單檔沒有中籤價，所以不計入上面的盈虧和勝率。補回該帳戶的資金明細後會自動計算。</div>` : ""}<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="ip-d">日期</th><th>股票</th><th class="ip-d">狀態</th><th class="r ip-d">申請金額</th><th class="r ip-d">中籤成本</th><th class="r ip-d">賣出金額</th><th class="r ip-d">手續費</th><th class="r">淨盈虧</th><th class="r">回報</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div></div></div>
+  ${yr.length ? `<div class="card" id="ip-year"><div class="card-h"><h3>每年結果</h3></div><div class="card-b"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>年份</th><th class="r">申購</th><th class="r">已賣出</th><th class="r">勝率</th><th class="r ip-d">未中籤等手續費</th><th class="r">淨盈虧</th></tr></thead><tbody>${yr.map(([y, l]) => yrow(y, l)).join("")}${yr.length > 1 ? yrow("合計", yr.flatMap(x => x[1]), true) : ""}</tbody></table></div>
+    <div class="acct-notes small"><p><b>計法：</b>賣出金額減中籤成本、申購手續費和賣出費用。中籤成本是申請金額減退回金額。</p><p><b>年份：</b>已賣出按賣出日期，未中籤按退款日期。</p><p><b>未包括：</b>融資利息、之後在市場的買賣${wait.length ? `，以及 ${wait.length} 隻等待結果的申請款 ${H(sum(wait, x => x.app))}` : ""}。</p><p><b>限制：</b>資金明細沒有股數，未能確認中籤股份是否已全部賣出。資料由 ${fmtDateShort(ds[0])} 開始。</p></div></div></div>` : ""}`;
+  $("#ip-imp").onclick = () => openImport();
+  [["#ip-a", "a"], ["#ip-y", "y"]].forEach(([q, k]) => { const el = $(q, c); if (el) el.onchange = () => { F[k] = el.value; render(); }; });
+  $$("#ip-st button", c).forEach(b => b.onclick = () => { F.st = b.dataset.s; const y = scrollY; render(); scrollTo(0, y); });
+  if (sold.length) {
+    const lab = sold.map(x => x.s), v = sold.map(x => +(x.net * hk(x)).toFixed(2)), g = cssVar("--win-strong"), rd = cssVar("--loss-strong"), ax = { ...moneyAxis, ticks: { callback: z => (z < 0 ? "-" : "") + "HK$" + Math.abs(z).toLocaleString("en-US") } }; let eq = 0;
+    const tip = f => ({ tooltip: { callbacks: { title: i => { const x = sold[i[0].dataIndex]; return fmtDateShort(x.date) + " " + x.s + " " + x.nm; }, label: f } } });
+    mkChart("ip-bars", { type: "bar", data: { labels: lab.slice(), datasets: [{ data: v, backgroundColor: v.map(z => z >= 0 ? g : rd), borderRadius: 4, borderSkipped: false, maxBarThickness: 28 }] }, options: { scales: { y: ax, x: catAxis }, plugins: tip(i => " 淨盈虧：" + H(i.parsed.y)) } });
+    mkChart("ip-cum", { type: "line", data: { labels: sold.map(x => fmtDateShort(x.date).slice(2)), datasets: [{ data: v.map(z => +(eq += z).toFixed(2)), borderWidth: 2, pointRadius: 2, tension: .2, borderColor: g, segment: { borderColor: q => q.p1.parsed.y >= 0 ? g : rd }, fill: { target: "origin", above: g + "22", below: rd + "22" } }] }, options: { interaction: { mode: "index", intersect: false }, scales: { y: ax, x: catAxis }, plugins: tip(i => " 累計：" + H(i.parsed.y)) } });
+  }
 }
 
 /* ---------- 每週覆盤 ---------- */
@@ -3557,6 +3636,15 @@ function analyzeFutu(src) {
     <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="imp-go" ${add && !clash ? "" : "disabled"}>${add ? `匯入 ${add} 筆成交` : "沒有新成交"}</button></div>`;
   $("#imp-go").onclick = () => { applyConn({ ...m, removed: [], fx: [] }); Store.saveSettings({ ...settings(), futuImp: { ...(settings().futuImp || {}), [m.account]: { rows: m.rows, cont: m.cont, cancel: m.cancel, fail: m.fail, from: m.from, to: m.to } } }); closeModal(); recompute(); UI.toast(`已匯入 ${add} 筆成交`); };
 }
+/* 富途資金明細：只匯入新股，存放在獨立位置，不會變成一般交易 */
+function analyzeFutuCash(src) {
+  pending = null; const pv = $("#imp-preview"), all = settings().ipo || {}, typed = $("#imp-acct").value.trim(), raw = Core.parseFutuCash(src.text), ks = new Set(raw.ev.map(e => e.k));
+  const known = Object.keys(all).find(a => all[a].some(e => ks.has(e.k))), acct = known || typed || "富途", m = Core.parseFutuCash(src.text, all[acct] || []), add = m.ev.length, kv = (k, v) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  pv.innerHTML = `<div class="kv">${kv("檔案資料行", m.rows)}${kv("新股數目", m.codes)}${kv("新增紀錄", add)}${kv("已匯入過", m.dup)}${kv("讀不到", m.bad)}</div>
+    <div class="small muted">會加入帳戶「${esc(acct)}」，只在「新股」頁顯示，不會計入其他交易統計。資金明細沒有股數，所以其他股票和 ETF 買賣不會匯入。</div>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="imp-go" ${add ? "" : "disabled"}>${add ? "匯入新股紀錄" : "沒有新紀錄"}</button></div>`;
+  $("#imp-go").onclick = () => { saveSettingsPatch({ ipo: { ...all, [acct]: [...(all[acct] || []), ...m.ev] } }); closeModal(); location.hash = "ipo"; UI.toast(`已匯入 ${m.codes} 隻新股的紀錄`); };
+}
 function applyConn(m) {
   const rm = new Set(m.removed), touch = {}, docOf = d => touch[d] = touch[d] || JSON.parse(JSON.stringify(dayDoc(d)));
   for (const [d, doc] of Object.entries(Store.state.days)) if (doc && (doc.fills || []).some(f => rm.has(f.k))) { const x = docOf(d); x.fills = x.fills.filter(f => !rm.has(f.k)); }
@@ -3565,7 +3653,7 @@ function applyConn(m) {
   if (m.fx.length) Store.saveSettings({ ...settings(), ibkrFx: [...(settings().ibkrFx || []), ...m.fx] });
 }
 function analyze(sources, manualBySource = {}) {
-  { const js = sources.find(x => Core.isConnJSON(x.text)); if (js) return analyzeConn(js); const fu = sources.find(x => Core.isFutuCSV(x.text)); if (fu) return analyzeFutu(fu); }
+  { const js = sources.find(x => Core.isConnJSON(x.text)); if (js) return analyzeConn(js); const fu = sources.find(x => Core.isFutuCSV(x.text)); if (fu) return analyzeFutu(fu); const ca = sources.find(x => Core.isFutuCash(x.text)); if (ca) return analyzeFutuCash(ca); }
   const base = { accountOverride: $("#imp-acct").value.trim() || null, fallbackDate: $("#imp-date").value, saved: settings().colMaps || {} };
   const manual = { ...((pending && pending.manual) || {}), ...manualBySource };
   let fills = [], warnings = [], needsDate = false, mapNeeded = null, skipped = 0; const results = [];
