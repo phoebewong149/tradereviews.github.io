@@ -753,7 +753,7 @@ const Core = (() => {
       const cross = f => {
         const dir = f.side === "B" ? -1 : 1, g = f.rp * fx + (f.c || 0) * fx, basis = f.p - dir * (g / pv) / f.q;
         if (!cur) { start(f, dir); cur.cross = true; }
-        addFillPart(f, f.q, false); cur.gross += g; cur.entryQty += f.q; cur.entryNotional += f.q * basis; cur.maxPos += f.q;
+        addFillPart(f, f.q, false); cur.fills[cur.fills.length - 1].b = basis; cur.gross += g; cur.entryQty += f.q; cur.entryNotional += f.q * basis; cur.maxPos += f.q;
       };
       for (const f of list) {
         const dir = f.side === "B" ? 1 : -1;
@@ -770,15 +770,15 @@ const Core = (() => {
         }
         // closing (opposite direction)
         const closeQty = Math.min(q, Math.abs(pos));
-        let rem = closeQty;
+        let rem = closeQty, cost = 0;
         while (rem > 1e-9 && lots.length) {
           const lot = lots[0];
           const used = Math.min(rem, lot.q);
-          cur.gross += (f.p - lot.p) * cur.dir * used * pv;
+          cur.gross += (f.p - lot.p) * cur.dir * used * pv; cost += lot.p * used;
           lot.q -= used; rem -= used;
           if (lot.q <= 1e-9) lots.shift();
         }
-        addFillPart(f, closeQty, false);
+        addFillPart(f, closeQty, false); cur.fills[cur.fills.length - 1].b = cost / closeQty; // 賣出那部分的實際成本（先買先賣）
         pos += dir * closeQty;
         q -= closeQty;
         if (Math.abs(pos) < 1e-9) {
@@ -4177,7 +4177,7 @@ const AutoReview = window.AutoReview = (() => {
     const W = Math.max(280, el.clientWidth - 2), H = 312, PR = 50, T = 26, PH = 226, VT = T + PH + 22, VH = 34;
     const mas = MA.map(m => m[2](b));
     // 同一日、同一方向的成交合併成一個箭嘴（均價）
-    const g = {}; t.fills.forEach(f => { const k = idxOn(b, f.t.slice(0, 10)); if (k < 0) return; const o = g[k + f.side] = g[k + f.side] || { k, side: f.side, q: 0, v: 0 }; o.q += Math.abs(f.q); o.v += Math.abs(f.q) * f.p / F; });
+    const g = {}; t.fills.forEach(f => { const k = idxOn(b, f.t.slice(0, 10)); if (k < 0) return; const o = g[k + f.side] = g[k + f.side] || { k, side: f.side, q: 0, v: 0, bv: 0 }; o.q += Math.abs(f.q); o.v += Math.abs(f.q) * f.p / F; o.bv += Math.abs(f.q) * (f.b || t.entry); });
     const marks = Object.values(g).map(o => ({ ...o, p: o.v / o.q, exit: (o.side === "B") !== (t.dir > 0) })).sort((x, y) => x.k - y.k);
     let lo = minOf(b.l, s, e), hi = maxOf(b.h, s, e);
     if (!odd) marks.forEach(m => { lo = Math.min(lo, m.p); hi = Math.max(hi, m.p); });
@@ -4213,7 +4213,7 @@ const AutoReview = window.AutoReview = (() => {
       stl = `<path d="M0 ${f1(y)}H${f1(pw)}" stroke="#c92a2a" stroke-width="1.4" stroke-dasharray="6 4"/><text x="${f1(q.x + 2)}" y="${f1(q.y + 11)}" style="font-weight:700;fill:#c92a2a;paint-order:stroke;stroke:#fff;stroke-width:3px">止蝕 ${fp(sp)}</text>`; }
     const mk = marks.map(m => {
       const buy = m.side === "B", x = X(m.k), col = buy ? "#111827" : "#c2410c", y = buy ? Y(b.l[m.k]) + 5 : Y(b.h[m.k]) - 5, d = buy ? 1 : -1;
-      const ret = m.exit && t.entry ? t.dir * (m.p * F / t.entry - 1) : null, verb = t.dir > 0 ? (buy ? "買" : "賣") : (buy ? "平倉" : "沽空");
+      const ret = m.exit && t.entry ? t.dir * (m.v * F / m.bv - 1) : null, verb = t.dir > 0 ? (buy ? "買" : "賣") : (buy ? "平倉" : "沽空");
       const txt = `${verb} ${b.d[m.k].slice(5).replace("-", "/")}` + (ret !== null ? ` ${pct(ret)}` : ""), w = txt.length * 6.6 + 8;
       const r = { x: Math.min(Math.max(0, x - w / 2), pw - w), y: y + (buy ? 11 : -25), w, h: 14 };
       // 找最近而不壓住蠟燭、均線、箭嘴和其他文字的位置；找不到就只避開其他文字
