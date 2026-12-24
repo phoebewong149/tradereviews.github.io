@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trading Journal — free and private</title>
-<meta name="description" content="A free, private trading journal for futures traders. Import Rithmic R Trader Pro CSVs, track P&L and R, grade trades, and keep screenshot folders. Runs entirely in your browser.">
+<meta name="description" content="A free, private trading journal for futures traders. Import Rithmic R Trader Pro CSVs, track P&L and R, grade trades, and keep screenshots. Runs entirely in your browser.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon-precomposed.png?v=2">
@@ -85,7 +85,7 @@ a{color:var(--accent)}
 .g-kpi{grid-template-columns:repeat(5,minmax(0,1fr))}
 .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.g-dash{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.6fr)}
+.g-dash{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g-dash2{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
 
 /* KPI tiles */
@@ -198,8 +198,6 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .chart-box{position:relative;height:260px}
 .chart-box.sm{height:220px}
 .score-big{font-size:34px;font-weight:800;letter-spacing:-.02em}
-.score-bar{height:8px;border-radius:5px;background:linear-gradient(90deg,var(--loss-strong),#fab219,var(--win-strong));position:relative;margin:8px 0 4px}
-.score-bar i{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--text)}
 .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,16px);gap:4px;overflow-x:auto;padding-bottom:6px}
 .heat i{width:16px;height:16px;border-radius:4px;background:var(--card-2);border:1px solid var(--border-2)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-2);align-items:center}
@@ -212,7 +210,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .stat-list>div span:last-child{font-weight:650}
 .loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:100;color:var(--text-2)}
 
-@media (max-width:1200px){.g-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.g-dash{grid-template-columns:1fr 1fr}.g-dash>.card:first-child{grid-column:span 2}}
+@media (max-width:1200px){.g-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:860px){
   .app{flex-direction:column}
   .side{width:auto;height:auto;position:sticky;top:0;z-index:30;flex-direction:row;align-items:center;padding:8px 10px;gap:8px;overflow-x:auto}
@@ -222,7 +220,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
   .side-foot{display:none}
   .topbar{padding:12px 14px;position:static}.content{padding:6px 14px 30px}
   .g-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .g-2,.g-3,.g-dash,.g-dash2{grid-template-columns:1fr}.g-dash>.card:first-child{grid-column:auto}
+  .g-2,.g-3,.g-dash,.g-dash2{grid-template-columns:1fr}
   .day-card .day-b{grid-template-columns:1fr}.notes-grid{grid-template-columns:1fr}
   .cal{gap:3px}.cal .cell,.cal .wk{min-height:58px;padding:4px}.cal .cell .pl{font-size:11px}.cal .cell .tc,.cal .wk .small,.cal .wk .wl{display:none}.cal .wk .pl{font-size:11px}.kpi .wl-bar{width:90px}
   .stat-list{grid-template-columns:1fr}.kv{grid-template-columns:1fr 1fr}
@@ -251,10 +249,6 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .seg.mini{flex-wrap:nowrap;flex:none}
 @media (max-width:860px){.kpi>div+div:not(.wl-bar),.kpi>svg{display:none}.kpi .lbl{flex-wrap:wrap}}
 /* Folders */
-.nav-sec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:16px 12px 6px;font-weight:600}
-.nav-count{margin-left:auto;font-style:normal;font-size:11px;background:var(--side-2);color:var(--side-text);border-radius:999px;padding:1px 7px;font-weight:600}
-.nav a.active .nav-count{background:var(--accent);color:#fff}
-.nav a.drop-over{outline:2px dashed var(--accent-2);outline-offset:-2px;background:var(--side-2);color:#fff}
 .gal-drop{padding:18px}
 .gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .gal-item{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:zoom-in;box-shadow:var(--shadow);transition:transform .12s,border-color .12s;outline:none}
@@ -280,9 +274,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .lb-bottom{display:flex;gap:10px;padding:12px 16px 18px;max-width:1000px;width:100%;margin:0 auto}
 .lb-bottom .inp{background:#1b1b26;border-color:#333;color:#fff}
 .lb-bottom #lb-cap{flex:1}
-.drop-overlay{position:fixed;inset:12px;z-index:85;border:3px dashed var(--accent);border-radius:16px;background:rgba(109,93,252,.12);display:none;place-items:center;pointer-events:none;font-size:20px;font-weight:700;color:var(--accent)}
-.drop-overlay.on{display:grid}
-@media (max-width:860px){.nav-sec{display:none}.nav-count{display:none}.gal-grid{grid-template-columns:1fr 1fr;gap:10px}.lb-stage img{max-width:100%}.lb-nav{position:absolute;bottom:90px}#lb-prev{left:16px}#lb-next{right:16px}.lb-bottom{flex-direction:column}}
+@media (max-width:860px){.gal-grid{grid-template-columns:1fr 1fr;gap:10px}.lb-stage img{max-width:100%}.lb-nav{position:absolute;bottom:90px}#lb-prev{left:16px}#lb-next{right:16px}.lb-bottom{flex-direction:column}}
 .lb-sel{background:#1b1b26;border-color:#333;color:#ddd;min-height:34px}
 /* Pre-market screenshots */
 .pm-wrap{padding:0 18px 14px}
@@ -315,15 +307,15 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .gs b{color:var(--text)}
 .gn{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center}
 @media (max-width:860px){
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) thead{display:none}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead),:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) tbody{display:block}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) tr{display:grid;grid-template-columns:1fr 1fr 1fr;padding:8px 0;border-bottom:1px solid var(--border)}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td{border:0;padding:4px 2px;text-align:left;white-space:normal}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:first-child{grid-column:1/-1;font-weight:700}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:not(:first-child)::before{display:block;font-size:11px;color:var(--muted)}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(2)::before{content:"主動交易"}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(3)::before{content:"長線投資"}
-:is(#all-card,#fu-card,#acct-card) .tbl:has(thead) td:nth-child(4)::before{content:"合計"}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) thead{display:none}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead),:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) tbody{display:block}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) tr{display:grid;grid-template-columns:1fr 1fr 1fr;padding:8px 0;border-bottom:1px solid var(--border)}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) td{border:0;padding:4px 2px;text-align:left;white-space:normal}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) td:first-child{grid-column:1/-1;font-weight:700}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) td:not(:first-child)::before{display:block;font-size:11px;color:var(--muted)}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) td:nth-child(2)::before{content:"主動交易"}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) td:nth-child(3)::before{content:"長線投資"}
+:is(#all-card,#fu-card,#acct-card) .tbl:not(.yr):has(thead) td:nth-child(4)::before{content:"合計"}
 #fu-unk .tbl :is(th,td){padding:7px 3px;font-size:12px;white-space:normal}
 }
 @media (max-width:860px){.guide-steps{grid-template-columns:1fr}}
@@ -376,7 +368,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .st-tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;white-space:nowrap;background:var(--accent-soft);color:var(--accent)}.st-cross{background:var(--loss-bg);color:var(--loss)}.more-btn{display:none}
 #cloud-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--side-text)}
 #cloud-out{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:7px;padding:5px 12px;cursor:pointer;white-space:nowrap}
-#acct-card .score-big{margin-bottom:8px}#acct-card .tbl td .small{font-size:11px}.acct-notes{margin-top:12px;line-height:1.6}.acct-notes p{margin:0 0 6px}.acct-rec{margin-top:8px}.acct-rec summary{cursor:pointer;font-weight:600;padding:6px 0}#cls-card .sel{max-width:140px}
+.yr-h{margin:18px 0 6px;font-size:14px}.yr th{text-transform:none}.yr .yr-y td{background:var(--card-2);padding-top:9px;padding-bottom:9px}.yr .yr-b td{border-top:1px solid var(--border)}@media (max-width:860px){.yr{font-size:12px;table-layout:fixed;width:100%}.yr th,.yr td{padding:7px 3px;white-space:normal!important;overflow-wrap:anywhere}.yr th{font-size:11px;letter-spacing:0;overflow-wrap:normal}.yr th:first-child{width:25%}}#acct-card .score-big{margin-bottom:8px}#acct-card .tbl td .small{font-size:11px}.acct-notes{margin-top:12px;line-height:1.6}.acct-notes p{margin:0 0 6px}.acct-rec{margin-top:8px}.acct-rec summary{cursor:pointer;font-weight:600;padding:6px 0}#cls-card .sel{max-width:140px}
 .wk-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wk-nav b{font-size:16px}
 .wk-note{border-left:3px solid var(--accent);padding:10px 14px;background:var(--accent-soft);border-radius:8px;white-space:pre-wrap}
 .wk-refl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.wk-refl textarea{min-height:110px}
@@ -416,7 +408,6 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 <div class="modal" id="modal" role="dialog"></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="lightbox" id="lightbox" role="dialog" aria-label="Image viewer"></div>
-<div class="drop-overlay" id="drop-overlay">Drop to add images</div>
 <script>/*!
  * Chart.js v4.6.1
  * https://www.chartjs.org
@@ -963,22 +954,7 @@ const Core = (() => {
     return s;
   }
 
-  function edgeScore(s) {
-    const clamp = v => Math.max(0, Math.min(100, v));
-    const fin = (v, cap) => (v === Infinity ? cap : v);
-    const parts = [
-      { label: "Win %", value: clamp((s.winRate / 0.6) * 100) },
-      { label: "Profit factor", value: clamp((fin(s.pf, 2.6) / 2.6) * 100) },
-      { label: "Avg win/loss", value: clamp((fin(s.wlRatio, 2) / 2) * 100) },
-      { label: "Recovery", value: s.net <= 0 ? 0 : clamp((fin(s.recovery, 3) / 3) * 100) },
-      { label: "Day win %", value: clamp((s.dayWinRate / 0.6) * 100) },
-      { label: "Discipline", value: s.discipline === null ? 0 : clamp(s.discipline * 100) }
-    ];
-    const score = parts.reduce((a, p) => a + p.value, 0) / parts.length;
-    return { parts, score };
-  }
-
-  return { mergeIbkr, isConnJSON, isFutuCSV, parseFutu, isFutuCash, parseFutuCash, buildIpos, clsKey, isFund, fundKind, autoClass, classOf, FX_USD, parseCSV, importFills, buildTrades, enrich, stats, edgeScore, rootOf, pointValue, parseTime, hash, POINT_VALUES, mapHeaders, num };
+  return { mergeIbkr, isConnJSON, isFutuCSV, parseFutu, isFutuCash, parseFutuCash, buildIpos, clsKey, isFund, fundKind, autoClass, classOf, FX_USD, parseCSV, importFills, buildTrades, enrich, stats, rootOf, pointValue, parseTime, hash, POINT_VALUES, mapHeaders, num };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 
@@ -1265,7 +1241,7 @@ function saveSettingsPatch(patch) { Store.saveSettings({ ...settings(), ...patch
 /* ===== 中文介面：只改顯示文字，不改你的資料、標籤或匯出檔 ===== */
 const ZH = {
   "Dashboard":"總覽","Daily Journal":"每日日誌","Trade Log":"交易紀錄","Reports":"報告","Playbook":"Setup 手冊","Progress Tracker":"紀律追蹤","Settings":"設定","Weekly Review":"每週覆盤",
-  "Folders":"圖片資料夾","Winning Trades":"贏的交易","Winning Entries":"贏的入場","Losing Trades":"輸的交易","Losing Entries":"輸的入場","Trading Journal":"交易覆盤","Add trades":"新增交易","Import trades":"匯入交易",
+  "Trading Journal":"交易覆盤","Add trades":"新增交易","Import trades":"匯入交易",
   "Saved privately in this browser":"已儲存在這個瀏覽器","Not saved (browser storage blocked)":"沒有儲存（瀏覽器封鎖了儲存空間）","Your data never leaves this device. Export a backup from Settings.":"可在「設定」匯出備份。",
   "All time":"全部日期","Today":"今日","This week":"本週","This month":"本月","Last month":"上月","Last 30 days":"最近 30 日","Last 90 days":"最近 90 日","Year to date":"今年至今","Custom range":"自訂日期","All accounts":"全部帳戶","All symbols":"全部股票","All setups":"全部 setup","No setup tagged":"未選 setup",
   "Date range":"日期範圍","Account":"帳戶","Symbol":"代碼","Setup":"Setup","From":"由","To":"至","Open menu":"打開選單","Toggle dark mode":"切換深色模式","Screenshot this page":"為此頁截圖","Screenshot this page (without the side menu)":"為此頁截圖（不包括側欄）",
@@ -1275,7 +1251,7 @@ const ZH = {
   "Net P&L":"淨盈虧","Gross P&L":"毛盈虧","Net R":"淨 R","Trade win %":"交易勝率","Win %":"勝率","Profit factor":"獲利因子","Day win %":"日勝率","Avg win / avg loss":"平均賺蝕比","Avg win / loss":"平均賺／蝕","Avg R":"平均 R","Money":"金額","R-multiples":"R 倍數","Show in":"顯示單位","Show Net P&L in":"淨盈虧顯示單位",
   "Set a default risk":"設定預設風險","to see R":"才可看到 R","to see R.":"才可看到 R。","Set risk for R-multiples":"填止蝕價後會顯示 R","No trades have a risk set yet.":"未有交易填了止蝕價。","No initial risk set":"未填止蝕價",
   "P&L is gross — your export has no commission column and no commission rate is set.":"現時是毛盈虧：匯出檔沒有佣金欄，亦未設定佣金。","Set your round-turn commission":"設定來回佣金","to see true net P&L.":"才可看到真正淨盈虧。",
-  "Edge score":"優勢分數","Edge score components":"優勢分數組成","Average of six components, each scaled 0–100":"六個項目的平均分，每項 0–100","Avg win/loss":"平均賺蝕比","Recovery":"回復力","Discipline":"紀律",
+  "Avg win/loss":"平均賺蝕比","Recovery":"回復力","Discipline":"紀律",
   "Daily net cumulative P&L":"累計淨盈虧","Daily net cumulative P&L (R)":"累計淨盈虧（R）","Net daily P&L":"每日淨盈虧","Net daily P&L (R)":"每日淨盈虧（R）","Recent trades":"最近交易","View all":"查看全部",
   "Previous month":"上個月","Next month":"下個月","Show calendar in":"日曆顯示單位","Show money":"顯示金額","Show R-multiples":"顯示 R 倍數","Week":"週","no R":"沒有 R","Day grade (average of graded trades)":"當日評級（已評級交易的平均）","or enter it on the trade.":"，或在交易內填止蝕價。",
   "Gross wins vs gross losses":"總賺與總蝕","Intraday cumulative P&L":"當日累計盈虧",
@@ -1560,9 +1536,7 @@ const PAGES = [["dashboard", "Dashboard"], ["journal", "Daily Journal"], ["trade
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
 
 function renderShell() {
-  const counts = {}; Object.values(Store.state.gallery).forEach(g => g && (counts[g.folder] = (counts[g.folder] || 0) + 1));
-  $("#nav").innerHTML = PAGES.map(([k, l]) => `<a href="#${k}" class="${App.route === k ? "active" : ""}" title="${l}">${icon(k)}<span>${l}</span></a>`).join("") +
-    `<div class="nav-sec">Folders</div>` + FOLDERS.map(([k, l, f]) => `<a href="#${k}" data-folder-drop="${f}" class="${App.route === k ? "active" : ""}" title="${l} — drop images here">${icon(FOLDER_ICON[f])}<span>${l}</span><em class="nav-count">${(counts[f] || 0) + (App.uploading[f] || 0)}</em></a>`).join("");
+  $("#nav").innerHTML = PAGES.map(([k, l]) => `<a href="#${k}" class="${App.route === k ? "active" : ""}" title="${l}">${icon(k)}<span>${l}</span></a>`).join("");
   const m = Store.mode;
   $("#store-status").innerHTML = (m === "idb" ? '<span class="store-pill" title="Your data never leaves this device. Export a backup from Settings."><i class="dot ok"></i>Saved privately in this browser</span>'
     : '<span class="store-pill"><i class="dot"></i>Not saved (browser storage blocked)</span>');
@@ -1576,7 +1550,7 @@ function renderTopbar(title, showFilters = true) {
   const acctSel = (App.accts || []).length ? `<select class="sel" id="f-acct" aria-label="帳戶">${opt("*", "全部帳戶", App.acct)}${App.accts.map(a => opt(a, a, App.acct)).join("")}</select>` : "";
   const catSel = App.allTrades && App.allTrades.some(t => t.cls !== "stock") ? `<select class="sel" id="f-cat" aria-label="交易分類">${CATS.map(([v, l]) => opt(v, l, f.cat || "stock")).join("")}</select>` : "";
   $("#topbar").innerHTML = `<button class="mnav-btn" aria-label="Open menu" onclick="mnavOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>${title}</h1>
-    ${["config", "playbook", "ipo"].includes(App.route) || folderOf(App.route) ? "" : acctSel + catSel}
+    ${["config", "playbook", "ipo"].includes(App.route) ? "" : acctSel + catSel}
     ${showFilters ? `<div class="filters ${App.fOpen ? "open" : ""}">
       <select class="sel" id="f-range" aria-label="Date range">
         ${[["all", "All time"], ["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["ytd", "Year to date"], ["custom", "Custom range"]].map(([v, l]) => opt(v, l, f.range)).join("")}
@@ -1612,10 +1586,8 @@ function renderInner() {
   renderShell();
   const c = $("#content");
   const r = App.route;
-  const fold = folderOf(r);
-  const title = fold ? fold[1] : (PAGES.find(p => p[0] === r) || PAGES[0])[1];
-  renderTopbar(title, !fold && !["config", "playbook", "weekly", "ipo"].includes(r));
-  if (fold) { pageFolder($("#content"), fold); return; }
+  const title = (PAGES.find(p => p[0] === r) || PAGES[0])[1];
+  renderTopbar(title, !["config", "playbook", "weekly", "ipo"].includes(r));
   const banner = hasSample() ? `<div class="banner"><span>You're looking at <b>sample data</b>. Import your own trades whenever you're ready.</span><span class="spacer"></span><button class="btn" onclick="removeSample()">Remove sample data</button></div>` : "";
   if (!App.trades.length && App.allTrades && App.allTrades.length && ["dashboard", "journal", "trades", "weekly", "reports", "progress"].includes(r)) {
     c.innerHTML = banner + `<div class="card empty"><h2>這個分類沒有交易</h2><p>請在頁頂改選其他分類。</p></div>`; return;
@@ -1646,7 +1618,7 @@ function netTile(s, badge) {
 
 function pageDashboard(c, banner) {
   const cumR = unitPref("cum") === "R", dayR = unitPref("daily") === "R", recentR = unitPref("recent") === "R";
-  const trades = filtered(), s = Core.stats(trades), es = Core.edgeScore(s), st = settings();
+  const trades = filtered(), s = Core.stats(trades), st = settings();
   const noComm = !App.trades.some(t => t.commImported !== null && t.commImported !== undefined) && !(+st.defaultRT > 0) && !Object.values(st.instruments).some(i => +i.rt > 0);
   c.innerHTML = banner + (noComm ? `<div class="banner">P&L is gross — your export has no commission column and no commission rate is set. <a href="#config">Set your round-turn commission</a> to see true net P&L.</div>` : "") + `
   <div class="grid g-kpi">
@@ -1659,10 +1631,6 @@ function pageDashboard(c, banner) {
   </div>
   ${App.multi ? allCard() : acctCard() || futuCards(true)}
   <div class="grid g-dash">
-    <div class="card"><div class="card-h"><h3>Edge score</h3><span class="muted small" title="Average of six components, each scaled 0–100">0–100</span></div>
-      <div class="card-b"><div class="chart-box sm"><canvas id="ch-radar" aria-label="Edge score components"></canvas></div>
-      <div class="row"><div class="score-big">${es.score.toFixed(0)}</div><div class="spacer"></div></div>
-      <div class="score-bar"><i style="left:calc(${es.score}% - 2px)"></i></div><div class="row small muted"><span>0</span><span class="spacer"></span><span>100</span></div></div></div>
     <div class="card"><div class="card-h"><h3>Daily net cumulative P&L${cumR ? " (R)" : ""}</h3>${unitToggle("cum")}</div><div class="card-b"><div class="chart-box"><canvas id="ch-cum"></canvas></div>${rNote(trades, cumR)}</div></div>
     <div class="card"><div class="card-h"><h3>Net daily P&L${dayR ? " (R)" : ""}</h3>${unitToggle("daily")}</div><div class="card-b"><div class="chart-box"><canvas id="ch-daily"></canvas></div>${rNote(trades, dayR)}</div></div>
   </div>
@@ -1670,10 +1638,6 @@ function pageDashboard(c, banner) {
     <div class="card"><div class="card-h"><h3>Recent trades</h3><div class="row" style="gap:10px">${unitToggle("recent")}<a href="#trades" class="small">View all</a></div></div><div class="card-b tbl-wrap">${tradeTable(trades.slice().reverse().slice(0, 10), ["date", "symbol", "side", recentR ? "netR" : "net"])}${rNote(trades.slice().reverse().slice(0, 10), recentR)}</div></div>
     <div class="card"><div class="card-h">${calendarHead(trades)}</div><div class="card-b">${calendar(trades)}</div></div>
   </div>`;
-  const accent = cssVar("--accent");
-  mkChart("ch-radar", { type: "radar", data: { labels: es.parts.map(p => p.label), datasets: [{ data: es.parts.map(p => +p.value.toFixed(0)), backgroundColor: accent + "33", borderColor: accent, borderWidth: 2, pointBackgroundColor: accent, pointRadius: 3 }] },
-    options: { scales: { r: { min: 0, max: 100, ticks: { display: false, stepSize: 25 }, grid: { color: cssVar("--grid") }, angleLines: { color: cssVar("--grid") }, pointLabels: { color: cssVar("--text-2"), font: { size: 11 } } } },
-      plugins: { tooltip: { callbacks: { label: c => " " + c.label + ": " + c.parsed.r } } } } });
   cumulativeChart("ch-cum", trades, true, cumR);
   const days = {}; trades.filter(t => !t.open && (!dayR || (t.r !== null && t.r !== undefined))).forEach(t => days[t.date] = (days[t.date] || 0) + (dayR ? t.r : t.net));
   const dk = Object.keys(days).sort();
@@ -1938,14 +1902,44 @@ function unkCard() {
   const m = (v, c) => c + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), sy = { USD: "US$", HKD: "HK$" }, dk = U.filter(u => /暗盤/.test(u.ty)).length, uq = {}; U.forEach(u => uq[u.cur] = (uq[u.cur] || 0) + u.q * u.p - u.c);
   return `<div class="card" id="fu-unk"><div class="card-h"><h3>期初不詳，待核對（${U.length}）</h3><span class="small muted">沒有買入紀錄，不計盈虧和勝率</span></div><div class="card-b"><div class="small muted" style="margin-bottom:8px">${dk ? `${dk} 筆是富途暗盤賣出，很可能是新股中籤，中籤不會列在訂單檔。` : ""}要計盈虧，需要買入價或中籤價。扣費後賣出金額：${Object.entries(uq).map(([c, v]) => m(v, sy[c] || c)).join("、")}。</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>成交時間</th><th>代碼</th><th>類型</th><th class="r">不詳股數</th><th class="r">賣出價</th></tr></thead><tbody>${U.slice().sort((a, b) => a.t < b.t ? 1 : -1).map(u => `<tr><td>${u.t.slice(0, 16).replace("T", " ")}</td><td><b>${esc(u.s)}</b><div class="small muted">${esc(u.nm)}</div></td><td>${esc(u.ty)}</td><td class="r">${u.q}${u.of !== u.q ? `<div class="small muted">全單 ${u.of}</div>` : ""}</td><td class="r">${m(u.p, sy[u.cur] || u.cur)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
 }
+const HKD_RATE = 1 / Core.FX_USD.HKD;
+const fmtHK = (v, d = 2) => (v < 0 ? "-" : "") + "HK$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+/* 已實現盈虧按賣出年份分開（美元）。跨年分批賣出的交易，逐張賣單按配對成本拆開，費用按股數分攤 */
+function realizedByYear(t) {
+  const x = t.fills.filter(f => f.side === (t.dir > 0 ? "S" : "B")), ys = [...new Set(x.map(f => f.t.slice(0, 4)))], R = realizedOf(t), out = {};
+  if (!ys.length) return R ? { [t.date.slice(0, 4)]: R } : out;
+  if (ys.length === 1) return { [ys[0]]: R };
+  const Q = x.reduce((a, f) => a + f.q, 0), exact = x.every(f => f.b > 0), g = f => exact ? (f.p - f.b) * f.q * t.dir * (t.pv || 1) * (t.fx || 1) : 0, rest = R - x.reduce((a, f) => a + g(f), 0);
+  x.forEach(f => { const y = f.t.slice(0, 4); out[y] = (out[y] || 0) + g(f) + rest * f.q / Q; });
+  return out;
+}
+function yearlyPnl() {
+  const I = ipoData(), accts = [...new Set([...App.accts, ...I.own.map(x => x.a), ...I.miss.map(x => x.a)])], Y = {}, has = {};
+  const at = (y, a) => ((Y[y] = Y[y] || {})[a] = Y[y][a] || {}), add = (o, k, v) => o[k] = (o[k] || 0) + v;
+  App.fills.forEach(f => { has[f.t.slice(0, 4) + "|" + f.a] = 1; });
+  App.allTrades.forEach(t => Object.entries(realizedByYear(t)).forEach(([y, v]) => { const o = at(y, t.account), h = v * HKD_RATE; add(o, t.cls === "fund" ? "etf" : t.cur === "HKD" ? "hk" : "us", h); add(o, "net", h); add(o, "all", h); }));
+  I.own.forEach(x => { const o = at(x.date.slice(0, 4), x.a), h = x.net * (Core.FX_USD[x.cur] || Core.FX_USD.HKD) * HKD_RATE; add(o, "ipo", h); add(o, "all", h); });
+  I.miss.forEach(x => add(at(x.date.slice(0, 4), x.a), "miss", 1));
+  return { accts, Y, has, ipoA: new Set(I.own.map(x => x.a)) };
+}
+function yearTable() {
+  const { accts, Y, has, ipoA } = yearlyPnl(), ys = Object.keys(Y).sort().reverse(); if (!ys.length) return "";
+  const rows = [["net", "交易淨盈虧", 1], ["hk", "港股"], ["us", "美股（不包括長線 ETF）"], ["etf", "長線 ETF"], ["ipo", "香港新股"], ["all", "連新股合計", 1]];
+  const val = (v, b) => `<span class="${plClass(v)}">${b ? "<b>" : ""}${Math.round(v) < 0 ? "-" : ""}${Math.abs(Math.round(v)).toLocaleString("en-US")}${b ? "</b>" : ""}</span>`, mu = x => `<span class="muted small">${x}</span>`;
+  const cell = (y, a, k, b) => { const o = Y[y][a] || {}; if (k === "all" && o.all !== undefined) return val(o.all, b) + (o.miss ? `<div>${mu("未計新股")}</div>` : o.net === undefined ? `<div>${mu("只有新股")}</div>` : ""); return o[k] !== undefined ? val(o[k], b) : k === "ipo" ? (o.miss ? mu(`缺成本<br>${o.miss} 筆`) : ipoA.has(a) ? mu("未有資料") : mu("—")) : k === "all" ? mu("—") : has[y + "|" + a] ? mu("—") : mu("未有資料"); };
+  const tot = (y, k, b) => { const l = accts.map(a => (Y[y][a] || {})[k]).filter(v => v !== undefined); return l.length ? val(l.reduce((p, q) => p + q, 0), b) : mu("—"); };
+  return `<div id="yr-tbl"><h4 class="yr-h">每年盈虧（港元）</h4><div class="tbl-wrap"><table class="tbl yr"><thead><tr><th>年份</th>${accts.map(a => `<th class="r">${esc(a)}</th>`).join("")}<th class="r">合計</th></tr></thead>${ys.map(y => `<tbody data-y="${y}"><tr class="yr-y"><td colspan="${accts.length + 2}"><b>${y} 年</b></td></tr>${rows.map(([k, l, b]) => `<tr data-k="${k}"${b ? ' class="yr-b"' : ""}><td>${b ? `<b>${l}</b>` : l}</td>${accts.map(a => `<td class="r">${cell(y, a, k, b)}</td>`).join("")}<td class="r">${tot(y, k, b)}</td></tr>`).join("")}</tbody>`).join("")}</table></div></div>`;
+}
 function allCard() {
-  const A = App.allTrades, K = ["stock", "fund"], sum = l => l.reduce((a, t) => a + realizedOf(t), 0), st = A.filter(t => t.cls === "stock" && !t.open), nU = (App.unk || []).length;
-  const cell = (ts, b) => `<td class="r">${ts.length ? `<span class="${plClass(sum(ts))}">${b ? "<b>" : ""}${fmt$(sum(ts))}${b ? "</b>" : ""}</span><div class="small muted">${ts.length} 筆</div>` : '<span class="muted">—</span>'}</td>`;
+  const A = App.allTrades, K = ["stock", "fund"], sum = l => l.reduce((a, t) => a + realizedOf(t), 0) * HKD_RATE, st = A.filter(t => t.cls === "stock" && !t.open), nU = (App.unk || []).length;
+  const noTr = [...new Set(ipoData().own.map(x => x.a))].filter(a => !App.accts.includes(a));
+  const cell = (ts, b) => `<td class="r">${ts.length ? `<span class="${plClass(sum(ts))}">${b ? "<b>" : ""}${fmtHK(sum(ts))}${b ? "</b>" : ""}</span><div class="small muted">${ts.length} 筆</div>` : '<span class="muted">—</span>'}</td>`;
   const row = (l, x, b) => x.length ? `<tr><td>${b ? "<b>" + l + "</b>" : l}</td>${K.map(k => cell(x.filter(t => t.cls === k), b)).join("")}${cell(x, true)}</tr>` : "";
-  return `<div class="card" id="all-card"><div class="card-h"><h3>全部帳戶已實現盈虧（美元）</h3><span class="small muted">全部日期，不受日期篩選影響</span></div><div class="card-b">
-    <div class="score-big ${plClass(sum(A))}" id="all-total">${fmt$(sum(A))}</div>
+  return `<div class="card" id="all-card"><div class="card-h"><h3>全部帳戶已實現盈虧（港元）</h3><span class="small muted">全部日期，不受日期篩選影響</span></div><div class="card-b">
+    <div class="score-big ${plClass(sum(A))}" id="all-total">${fmtHK(sum(A))}</div><div class="small muted" style="margin-bottom:8px">不包括新股</div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>帳戶</th><th class="r">主動交易</th><th class="r">長線投資</th><th class="r">合計</th></tr></thead><tbody>${App.accts.map(a => row(esc(a), A.filter(t => t.account === a))).join("")}${row("合計", A, true)}</tbody></table></div>
-    <div class="acct-notes small"><p><b>勝率和期望值：</b>合計兩邊主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmt$(sum(st))}。</p><p><b>配對：</b>買入和賣出只在同一帳戶內配對，不會用一個帳戶的買入抵銷另一個帳戶的賣出。</p><p><b>沒有包括：</b>新股（見左邊「新股」頁）、${nU ? `${nU} 筆期初不詳的賣出、` : ""}浮盈虧、股息和利息。</p><p><b>對帳：</b>在上方選單一帳戶，可看部分平倉、跨年持倉、費用和資料核對。固定 1 美元 = 7.8 港元、1 歐元 = 1.12645 美元。</p></div></div></div>`;
+    ${yearTable()}
+    <div class="acct-notes small"><p><b>年份：</b>按賣出日期計。同一筆交易分兩年賣出，會逐張賣單分開計。</p>${noTr.length ? `<p><b>未齊：</b>${noTr.map(esc).join("、")} 未有港股、美股和 ETF 的訂單檔，所以每年合計不是全部盈虧。</p>` : ""}<p><b>新股：</b>只在「香港新股」和「連新股合計」兩行出現，不計入上面的總數、勝率和其他統計。</p><p><b>勝率和期望值：</b>合計主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmtHK(st.reduce((a, t) => a + t.net, 0) * HKD_RATE)}。</p><p><b>配對：</b>買入和賣出只在同一帳戶內配對。</p><p><b>沒有包括：</b>${nU ? `${nU} 筆期初不詳的賣出、` : ""}浮盈虧、股息、利息、加密貨幣、美股新股、存入和提取資金。</p><p><b>匯率：</b>固定 1 美元 = 7.8 港元、1 歐元 = 1.12645 美元。其他頁面仍以美元顯示。</p></div></div></div>`;
 }
 /* ---------- 富途帳戶 ---------- */
 function futuCards(short) {
@@ -2835,51 +2829,17 @@ function manualForm() {
 }
 
 /* ---------- Image folders ---------- */
-const FOLDERS = [["wins-trades", "Winning Trades", "trades", "Screenshots of your winning trades"], ["wins-entries", "Winning Entries", "entries", "Footprint chart screenshots of your winning entries"], ["losing-trades", "Losing Trades", "losstrades", "Screenshots of your losing trades"], ["losing-entries", "Losing Entries", "losers", "Footprint chart screenshots of your losing entries"]];
-const FOLDER_ICON = { trades: "trophy", entries: "target", losstrades: "trenddown", losers: "xcircle" };
-const folderOf = route => FOLDERS.find(f => f[0] === route);
 const galleryItems = folder => Object.entries(Store.state.gallery).filter(([, g]) => g && g.folder === folder).map(([id, g]) => ({ id, ...g }))
   .sort((a, b) => { const s = (App.galSort || "new") === "new" ? -1 : 1; return (a.date === b.date ? (a.created || 0) - (b.created || 0) : a.date < b.date ? -1 : 1) * s; });
 App.uploading = {};
 
-async function addImages(folder, files) {
-  files = [...files].filter(f => f && (f.type || "").startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|heic)$/i.test(f && f.name || ""));
-  if (!files.length) { UI.toast("Drop image files (PNG or JPG)"); return; }
-  App.uploading[folder] = (App.uploading[folder] || 0) + files.length; render();
-  let ok = 0, err = null;
-  for (const f of files) {
-    try { await Store.addGallery(folder, f); ok++; } catch (e) { err = e; }
-    App.uploading[folder]--; render();
-  }
-  const name = FOLDERS.find(x => x[2] === folder)[1];
-  UI.toast(err ? `Added ${ok} of ${files.length} — ${err.message}` : `Added ${ok} image${ok === 1 ? "" : "s"} to ${name}`);
-}
-
-function pageFolder(c, f) {
-  const [route, name, folder, desc] = f;
-  const items = galleryItems(folder), up = App.uploading[folder] || 0;
-  c.innerHTML = `<div class="row"><span class="t2">${desc}. ${items.length} image${items.length === 1 ? "" : "s"}.</span><span class="spacer"></span>
-      <div class="seg" id="gal-sort"><button data-s="new" class="${(App.galSort || "new") === "new" ? "on" : ""}">Newest</button><button data-s="old" class="${App.galSort === "old" ? "on" : ""}">Oldest</button></div>
-      <button class="btn primary" id="gal-add">+ Add images</button><input type="file" id="gal-file" accept="image/*" multiple hidden></div>
-    <div class="drop gal-drop" id="gal-drop"><b>Drop screenshots here</b><div class="small muted">or click to choose · or paste with Ctrl/Cmd+V · you can also drop files onto “${esc(name)}” in the sidebar</div></div>
-    <div class="gal-grid">${Array.from({ length: up }, () => `<div class="gal-item loading"><div class="gal-thumb"><span class="spin"></span></div><div class="gal-meta small muted">Uploading…</div></div>`).join("")}
-      ${items.map((g, i) => `<div class="gal-item" data-g="${g.id}" tabindex="0" role="button" aria-label="Open image ${i + 1}"><div class="gal-thumb"><img src="${esc(Store.gallerySrc(g))}" loading="lazy" alt="${esc(g.caption || name + " screenshot")}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'muted small',textContent:'Image unavailable'}))"></div>
-        <div class="gal-meta"><span class="small" style="font-weight:600">${g.date ? fmtDateShort(g.date) : ""}</span><span class="small t2 gal-cap">${esc(g.caption || "")}</span></div></div>`).join("")}</div>
-    ${!items.length && !up ? `<div class="empty"><h2>No images yet</h2><p>${{ trades: "Drop in screenshots of your best winning trades — your A+ examples to study before the open.", entries: "Drop in footprint chart screenshots marking exactly where you entered on winning trades.", losers: "Drop in footprint chart screenshots of entries that lost — so you can learn what a bad entry looks like and skip it next time.", losstrades: "Drop in screenshots of your losing trades — review them to spot the patterns behind your losses." }[folder]}</p></div>` : ""}`;
-  const fi = $("#gal-file", c); fi.onchange = () => { addImages(folder, fi.files); fi.value = ""; };
-  const pick = () => pickImages(true, fi, files => addImages(folder, files));
-  const dz = $("#gal-drop", c); dz.onclick = pick; $("#gal-add", c).onclick = pick;
-  $$("#gal-sort button", c).forEach(b => b.onclick = () => { App.galSort = b.dataset.s; try { localStorage.setItem("tj.galSort", b.dataset.s); } catch {} render(); });
-  $$("[data-g]", c).forEach(el => { el.onclick = () => openLightbox(folder, el.dataset.g); el.onkeydown = e => { if (e.key === "Enter") openLightbox(folder, el.dataset.g); }; });
-}
-
 function openLightbox(folder, id, day) {
   const items = day ? premarketItems(day) : galleryItems(folder), i = items.findIndex(g => g.id === id); if (i < 0) return closeLightbox();
-  const g = items[i], others = folder === "premarket" ? [] : FOLDERS.filter(f => f[2] !== folder);
+  const g = items[i];
   App.lightbox = { folder, id, day };
   const lb = $("#lightbox");
   lb.innerHTML = `<div class="lb-top"><span class="small">${i + 1} / ${items.length}</span><span class="spacer"></span>
-      ${others.length ? `<select class="sel lb-sel" id="lb-move" aria-label="Move to folder"><option value="">Move to…</option>${others.map(f => `<option value="${f[2]}">${esc(f[1])}</option>`).join("")}</select>` : `<span class="small" style="color:#bbb">Pre-market · ${esc(fmtDate(g.date))}</span>`}<button class="btn ghost lb-btn danger" id="lb-del">Delete</button><button class="icon-btn lb-x" id="lb-close" aria-label="Close">✕</button></div>
+      <span class="small" style="color:#bbb">Pre-market · ${esc(fmtDate(g.date))}</span><button class="btn ghost lb-btn danger" id="lb-del">Delete</button><button class="icon-btn lb-x" id="lb-close" aria-label="Close">✕</button></div>
     <div class="lb-stage"><button class="lb-nav" id="lb-prev" ${i === 0 ? "disabled" : ""} aria-label="Previous">‹</button>
       <img src="${esc(Store.gallerySrc(g))}" alt="${esc(g.caption || "Screenshot")}"><button class="lb-nav" id="lb-next" ${i === items.length - 1 ? "disabled" : ""} aria-label="Next">›</button></div>
     <div class="lb-bottom"><input type="date" class="inp" id="lb-date" value="${esc(g.date || "")}" aria-label="Date"><input class="inp" id="lb-cap" value="${esc(g.caption || "")}" placeholder="Add a note — setup, what made it A+, what you saw at entry…" aria-label="Note"></div>`;
@@ -2889,7 +2849,6 @@ function openLightbox(folder, id, day) {
   let t; $("#lb-cap").oninput = e => { clearTimeout(t); t = setTimeout(() => Store.updateGallery(g.id, { caption: e.target.value }), 500); };
   $("#lb-cap").onblur = e => { clearTimeout(t); Store.updateGallery(g.id, { caption: e.target.value }); render(); };
   $("#lb-date").onchange = e => { Store.updateGallery(g.id, { date: e.target.value }); render(); if (day) closeLightbox(); };
-  if ($("#lb-move")) $("#lb-move").onchange = e => { const to = FOLDERS.find(f => f[2] === e.target.value); if (!to) return; Store.updateGallery(g.id, { folder: to[2] }); UI.toast("Moved to " + to[1]); const n = items[i + 1] || items[i - 1]; render(); n ? openLightbox(folder, n.id) : closeLightbox(); };
   const del = $("#lb-del"); del.onclick = () => {
     if (!del.dataset.armed) { del.dataset.armed = 1; del.textContent = "Click again to delete"; return; }
     Store.deleteGallery(g.id); const n = items[i + 1] || items[i - 1]; render(); n ? openLightbox(folder, n.id, day) : closeLightbox(); UI.toast("Image deleted");
@@ -2921,37 +2880,13 @@ function setupLightboxZoom(lb) {
 }
 function closeLightbox() { $("#lightbox").classList.remove("on"); App.lightbox = null; }
 
-function setupFolderDrops() {
-  const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
-  document.addEventListener("dragover", e => {
-    if (!hasFiles(e)) return;
-    const link = e.target.closest && e.target.closest("[data-folder-drop]");
-    if (link || folderOf(App.route)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }
-    $$("[data-folder-drop]").forEach(a => a.classList.toggle("drop-over", a === link));
-    if (!link && folderOf(App.route) && !$("#modal").classList.contains("on") && !$("#drawer").classList.contains("on")) $("#drop-overlay").classList.add("on");
-  });
-  document.addEventListener("dragleave", e => { if (!e.relatedTarget) { $("#drop-overlay").classList.remove("on"); $$("[data-folder-drop]").forEach(a => a.classList.remove("drop-over")); } });
-  document.addEventListener("drop", e => {
-    $("#drop-overlay").classList.remove("on"); $$("[data-folder-drop]").forEach(a => a.classList.remove("drop-over"));
-    if (!hasFiles(e)) return;
-    const link = e.target.closest && e.target.closest("[data-folder-drop]");
-    const f = link ? FOLDERS.find(x => x[2] === link.dataset.folderDrop) : folderOf(App.route);
-    if (!f) return;
-    if (!link && (e.target.closest("#modal") || e.target.closest("#drawer"))) return;
-    e.preventDefault(); e.stopPropagation();
-    if (link && App.route !== f[0]) location.hash = f[0];
-    addImages(f[2], e.dataTransfer.files);
-  });
+function setupImageKeys() {
   document.addEventListener("paste", e => {
     let z = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.pmZone;
     // pasting while hovering a pre-market box, or right after clicking one (the file picker steals focus), goes to that day
     if (!z && App._pmHover && document.querySelector(`[data-pm-zone="${App._pmHover}"]`)) z = App._pmHover;
     if (!z && App._pmTarget && Date.now() - App._pmTarget.at < 120000 && document.querySelector(`[data-pm-zone="${App._pmTarget.d}"]`)) z = App._pmTarget.d;
     if (z) { const files = [...(e.clipboardData || {}).items || []].filter(i => i.type.startsWith("image/")).map(i => i.getAsFile()).filter(Boolean); if (files.length) { e.preventDefault(); addPremarket(z, files); } return; }
-    const f = folderOf(App.route); if (!f || App.drawerTrade || $("#modal").classList.contains("on")) return;
-    if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-    const files = [...(e.clipboardData || {}).items || []].filter(i => i.type.startsWith("image/")).map(i => i.getAsFile()).filter(Boolean);
-    if (files.length) { e.preventDefault(); addImages(f[2], files); }
   });
   document.addEventListener("keydown", e => {
     if (!App.lightbox) return;
@@ -2987,7 +2922,7 @@ async function snapPage() {
     });
     const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
     window.scrollTo(0, y);
-    const page = (PAGES.find(p => p[0] === App.route) || (folderOf(App.route) || [App.route, App.route]))[1] || "Journal";
+    const page = (PAGES.find(p => p[0] === App.route) || [App.route, App.route])[1] || "Journal";
     const name = `${page.replace(/[^A-Za-z0-9]+/g, "-")}-${isoD(new Date())}.png`;
     const url = URL.createObjectURL(blob);
     openModal("Screenshot", `<div class="snap-prev"><img src="${url}" alt="Screenshot of the ${esc(page)} page"></div>
@@ -3021,7 +2956,7 @@ async function pickImages(multiple, fallbackInput, onFiles) {
 /* ---------- Boot ---------- */
 function route() {
   const h = (location.hash || "").replace("#", "");
-  App.route = PAGES.some(p => p[0] === h) || folderOf(h) ? h : "dashboard";
+  App.route = PAGES.some(p => p[0] === h) ? h : "dashboard";
   render(); window.scrollTo(0, 0);
 }
 function boot() {
@@ -3029,7 +2964,7 @@ function boot() {
   App.filters.range = "month"; App.filters.from = ""; App.filters.to = ""; // every visit starts on this month
   try { const rt = localStorage.getItem("tj.reportTab"); if (rt) App.reportTab = rt; } catch {}
   try { App.galSort = localStorage.getItem("tj.galSort") || "new"; } catch {}
-  setupFolderDrops();
+  setupImageKeys();
   window.addEventListener("hashchange", route);
   $("#scrim").onclick = () => { closeModal(); closeDrawer(); };
   $("#add-btn").onclick = () => openImport();
@@ -3038,7 +2973,7 @@ function boot() {
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-kpi-unit]"); if (!b) return; App.kpiUnit = b.dataset.kpiUnit; try { localStorage.setItem("tj.kpiUnit", App.kpiUnit); } catch {} render(); });
   document.addEventListener("paste", e => App._pasteHandler && App._pasteHandler(e));
   document.addEventListener("focusout", () => { if (App.fillsDirty) { App.fillsDirty = false; setTimeout(recompute, 0); } });
-  const h = (location.hash || "").replace("#", ""); App.route = PAGES.some(p => p[0] === h) || folderOf(h) ? h : "dashboard";
+  const h = (location.hash || "").replace("#", ""); App.route = PAGES.some(p => p[0] === h) ? h : "dashboard";
   Store.init(kind => {
     $("#loading") && $("#loading").remove();
     if (kind === "notes") return;
