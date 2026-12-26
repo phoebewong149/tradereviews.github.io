@@ -22,7 +22,7 @@ What the page does load from elsewhere:
 |---|---|---|
 | Google Fonts | The Inter typeface | A normal font request from your browser |
 
-Chart.js and html2canvas are bundled inside `index.html`, so they make no network requests.
+Chart.js is bundled inside `index.html`, so it makes no network requests.
 
 ## Supported platforms
 
