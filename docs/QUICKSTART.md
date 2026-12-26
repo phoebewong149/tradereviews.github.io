@@ -22,7 +22,7 @@ The import window has step-by-step instructions for Rithmic, NinjaTrader, Tradov
 
 ## 3. Import
 
-1. Click **Add trades** at the top of the side menu.
+1. Open **設定 (Settings)** and click **匯入新檔案** in the 雲端儲存 card.
 2. Drop one or more CSV files on the box (or click it to choose them, or paste the CSV text).
 3. Check the preview:
    - **Executions found / New / Already imported.** Anything you've imported before is skipped automatically, so dropping a whole week again is safe.
@@ -110,7 +110,7 @@ Restoring a backup is also how you move your journal to another computer or brow
 | **Settings** | Commissions, risk, point values, currency, tags, backups |
 | **Folders** | Winning Trades, Winning Entries, Losing Trades, Losing Entries: screenshot galleries. Drop images onto a folder in the side menu, or paste on its page |
 
-The bar at the top filters most pages by **date range** (it starts on *This month* every visit), **account**, **symbol** and **setup**. Many charts and the calendar can switch between money and **R**. The camera button saves a picture of the current page, and the moon/sun button switches dark mode.
+The bar at the top filters most pages by **date range** (it starts on *This month* every visit), **account**, **symbol** and **setup**. Many charts and the calendar can switch between money and **R**.
 
 ## How the numbers are worked out
 

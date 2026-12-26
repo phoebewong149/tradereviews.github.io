@@ -8,7 +8,7 @@ Line numbers below are as of commit `1b7a85f` and will drift. Search for the sec
 
 - **One file.** The whole app is `index.html`, with no build step, no package manager and no framework. Plain JavaScript renders HTML strings into a few container elements.
 - **No server.** All data lives in the browser (IndexedDB, plus a few `localStorage` preferences).
-- **Bundled libraries.** Chart.js 4.6.1 and html2canvas 1.4.1 are pasted in, minified, as their own `<script>` blocks.
+- **Bundled libraries.** Chart.js 4.6.1 is pasted in, minified, as its own `<script>` block.
 - **External requests:** Google Fonts (Inter) and GoatCounter analytics, both in `<head>`.
 
 
@@ -80,7 +80,7 @@ Database `trade-journal`, version 1, one object store `kv`. Keys carry a prefix:
 
 ```js
 {
-  defaultRT, defaultRisk, theme: "light" | "dark", currency, currencySym,
+  defaultRT, defaultRisk, currency, currencySym,
   instruments: { ES: { rt, risk, pv }, … },
   setups: [ { id, name, desc, rules: [ { id, text } ] } ],   // older data may have plain-string rules; rulesOf() converts them
   mistakes: [ … ], emotions: [ … ],
@@ -107,7 +107,6 @@ Gallery blobs are turned into data URLs. Restoring (the live `restoreBackup`) **
 - **App state** lives in the global `App` object: route, filters, sort, calendar month, the open trade, and caches.
 - **Writes are debounced**: journal text and notes save 600 ms after typing stops; annotations wait 600 ms unless the change is immediate (setup, plan, grade, risk).
 - **Re-render protection**: while a text area or rule input has focus, storage-change re-renders are put off until focus leaves (`App.fillsDirty`), so typing isn't interrupted.
-- **Screenshots of the page** (`snapPage`) use html2canvas on `.main`, without the side menu.
 - **Image pickers** use `showOpenFilePicker` with a shared id where available, so Chrome and Edge remember your screenshot folder.
 - **Sample data** (`loadSample`) generates 30 weekdays of ES fills under the account `Sample account` with a fixed random seed. `removeSample` deletes exactly those.
 

@@ -6,7 +6,7 @@ Rithmic is the format the journal was first built for. Any account you trade thr
 
 1. Open **Orders History** (or **Recent Orders** for today) and pick your account and date.
 2. In **Completed Orders**, right-click the column headers → **Add/Remove columns**. Make sure these are shown: **Account**, **Status**, **Buy/Sell**, **Symbol**, **Qty Filled**, **Avg Fill Price**, **Order Number**, **Update Time**, and **Commission** if you have it.
-3. Export the list as CSV and drop it into **Add trades**. You can drop several days at once; anything already imported is skipped.
+3. Export the list as CSV and drop it into **設定 → 匯入新檔案**. You can drop several days at once; anything already imported is skipped.
 
 ## Format
 

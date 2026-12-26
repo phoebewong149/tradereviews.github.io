@@ -7,7 +7,7 @@
 1. In the Control Center, open **New → Trade Performance**.
 2. Pick your account and date range, then click **Generate**.
 3. Open the **Executions** tab, right-click the grid → **Export** and save it as CSV. NinjaTrader names the file like `NinjaTrader Grid 2026-12-17 05-20 PM.csv`.
-4. Drop it into **Add trades**.
+4. Drop it into **設定 → 匯入新檔案**.
 
 ## Format
 

@@ -6,7 +6,7 @@ TopstepX and other ProjectX-based platforms export one row per completed trade. 
 
 1. Open your **Trades** (trade history) view.
 2. Set the date range.
-3. Use the **Export** / download CSV button and drop the file into **Add trades**.
+3. Use the **Export** / download CSV button and drop the file into **設定 → 匯入新檔案**.
 
 ## Columns read
 

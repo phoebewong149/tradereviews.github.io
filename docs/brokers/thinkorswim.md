@@ -7,7 +7,7 @@ thinkorswim's Account Statement is one file with several sections in it, so it h
 1. Use the **desktop app**; the phone app can't export.
 2. Go to **Monitor → Account Statement**.
 3. Set the **From** and **To** dates and click **Apply**.
-4. Click the menu icon at the top-right of the statement → **Export to File**, and drop that CSV into **Add trades** as it is.
+4. Click the menu icon at the top-right of the statement → **Export to File**, and drop that CSV into **設定 → 匯入新檔案** as it is.
 
 ## How it's detected
 
