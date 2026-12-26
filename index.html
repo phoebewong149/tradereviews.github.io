@@ -372,6 +372,8 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .content.stale{opacity:.45}#f-ok:disabled{opacity:.45;cursor:default}#f-dirty{color:var(--accent);font-weight:600}#f-dirty:empty{display:none}
 @media (max-width:860px){.filters>#f-ok,.filters>#f-dirty{order:9;grid-column:1/-1}.filters>#f-ok{justify-content:center}#net-hk{grid-column:1/-1}}
 #net-hk .val{white-space:nowrap}@media (min-width:861px) and (max-width:1420px){#net-hk .val{font-size:16px}}
+.nw{white-space:nowrap}.tt-m{display:none}
+@media (max-width:860px){.tt-m{display:block;margin-top:3px}.tt-p{display:flex;gap:6px;align-items:baseline}}
 @media (min-width:861px){#lg-tbl th,#lg-tbl td{padding-left:6px;padding-right:6px}}
 </style>
 <script data-goatcounter="https://drozier.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
@@ -1903,6 +1905,8 @@ const COLS = {
   symbol: ["Symbol", t => esc(t.symbol) + (App.multi ? ` <span class="muted small acct-t">${esc(t.account)}</span>` : "") + (t.cur && t.cur !== "USD" ? ` <span class="muted small">${esc(t.cur)}</span>` : "") + (t.status !== "full" ? ` <span class="st-tag st-${t.status}">${STATUS[t.status]}</span>` : ""), "symbol"],
   side: ["Side", t => `<span class="side-tag ${t.dir > 0 ? "L" : "S"}">${t.dir > 0 ? "做多" : "做空"}</span>`, "dir"],
   qty: ["Qty", t => t.qty, "qty", "r"],
+  size: ["倉位", t => { const v = sizeOf(t); return `<span class="nw">${t.hk === undefined ? fmt$(v, 0) : fmtHK(v * HKD_RATE, 0)}</span><div class="small muted nw">佔組合 ${fmtPct(v / portOf())}</div>`; }, "size", "r"],
+  pct: ["盈虧 %", t => pctCell(t), "pct", "r"],
   entry: ["Entry", t => fmtNum(t.entry), "entry", "r"],
   exit: ["Exit", t => t.exit !== null ? fmtNum(t.exit) : "open", "exit", "r"],
   points: ["Points", t => `<span class="${plClass(t.points)}">${fmtPts(t.points)}</span>`, "points", "r"],
@@ -1917,10 +1921,33 @@ const COLS = {
   grade: ["Grade", t => gradeOf(t.ann) ? `<span class="grade ${gradeCls(gradeOf(t.ann))}">${gradeOf(t.ann)}</span>` : '<span class="muted">—</span>', "gradeV"],
   plan: ["Plan", t => t.ann.followed === true ? '<span class="win" title="Followed plan">✓</span>' : t.ann.followed === false ? '<span class="loss" title="Broke plan">✗</span>' : '<span class="muted">—</span>', null]
 };
+/* 盈虧 %＝已賣出部分的淨盈虧 ÷ 該部分的買入成本（做空則為沽出金額）；有日期範圍時兩邊都只計範圍內賣出的部分 */
+function pctOf(t, a = "0000", b = "9999") {
+  const cost = t.fills.filter(f => f.side === (t.dir > 0 ? "S" : "B") && f.b > 0 && f.t.slice(0, 10) >= a && f.t.slice(0, 10) <= b).reduce((x, f) => x + f.b * f.q, 0) * (t.pv || 1);
+  return cost > 0 ? realizedIn(t, a, b) / cost : null;
+}
+const sizeOf = t => t.qty * t.entry * (t.pv || 1);   // 倉位＝最多持有股數 × 平均入場價（美元）
+const portOf = () => { const v = +AutoReview.cfg().account; return v > 0 ? v : 20000; };
+const pctTxt = v => (v > 0 ? "+" : "") + fmtPct(v);
+/* 未平倉：有現價才計未實現盈虧 % */
+function openPct(t) {
+  const p = openPositions().find(x => x.t.id === t.id); if (!p) return "";
+  const q = posQ[t.symbol], f = q && (q.f[t.id] ?? 1), px = q && q.c > 0 && f > 0 ? { p: q.c * f, d: q.d } : p.man ? { p: +p.man.p, d: p.man.at } : null;
+  const part = t.exitQty > 0; if (!px) return `<div class="small muted nw">${part ? "未賣部分" : ""}未有現價</div>`;
+  const v = p.at(px.p) / Math.abs(p.rem * p.cost * p.pv);
+  const d = px.d.slice(5, 10).replace("-", "/"), n = `<b class="${plClass(v)}">${pctTxt(v)}</b>`;
+  return part ? `<div class="nw" title="未賣部分，按 ${d} 價格計"><span class="small muted">未賣</span> ${n}</div>` : `${n}<div class="small muted nw">未實現 ${d}</div>`;
+}
+const pctCell = t => { const v = t.pct !== undefined ? t.pct : pctOf(t), n = v === null ? "" : `<b class="${plClass(v)}">${pctTxt(v)}</b>`, x = n && t.open ? `<div class="nw"><span class="small muted">已賣</span> ${n}</div>` : n; return t.open ? `${x}<div data-opct="${t.id}">${openPct(t)}</div>` : x || '<span class="muted">—</span>'; };
+/* 用這個瀏覽器已下載的日線補回未平倉的現價，不會另外連線下載 */
+async function fillOpenPct(c) {
+  const ids = new Set($$("[data-opct]", c).map(e => e.dataset.opct)), ts = (App.allTrades || []).filter(t => ids.has(String(t.id)) && !posQ[t.symbol] && (!t.cur || t.cur === "USD") && AutoReview.priceable(t.symbol));
+  for (const s of new Set(ts.map(t => t.symbol))) { try { const q = await AutoReview.lastPx(s, openPositions().map(p => p.t).filter(t => t.symbol === s)); if (q) { posQ[s] = q; ts.filter(t => t.symbol === s).forEach(t => $$(`[data-opct="${t.id}"]`, c).forEach(e => e.innerHTML = openPct(t))); } } catch (e) { console.warn("open price", e); } }
+}
 function tradeTable(trades, cols, sortable = false) {
   if (!trades.length) return `<div class="muted" style="padding:16px 0">No trades in this view.</div>`;
   return `<table class="tbl"><thead><tr>${cols.map(k => { const c = COLS[k]; const on = App.sort.key === c[2]; return `<th class="${c[3] || ""} ${sortable && c[2] ? "sort" : ""}" ${sortable && c[2] ? `data-sort="${c[2]}"` : ""}>${c[0]}${sortable && on ? (App.sort.dir > 0 ? " ↑" : " ↓") : ""}</th>`; }).join("")}</tr></thead>
-    <tbody>${trades.map(t => `<tr class="click" data-trade="${t.id}">${cols.map(k => `<td class="${COLS[k][3] || ""}">${COLS[k][1](t)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    <tbody>${trades.map(t => `<tr class="click" data-trade="${t.id}">${cols.map(k => `<td class="${COLS[k][3] || ""}">${COLS[k][1](t)}${k === "symbol" && cols.includes("pct") ? `<div class="tt-m"><div class="small muted nw">倉位 ${t.hk === undefined ? fmt$(sizeOf(t), 0) : fmtHK(sizeOf(t) * HKD_RATE, 0)}<br>佔組合 ${fmtPct(sizeOf(t) / portOf())}</div><div class="tt-p"><span class="small muted">盈虧</span><div>${pctCell(t)}</div></div></div>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 function bindTradeRows(c, list) { $$("[data-trade]", c).forEach(r => r.onclick = () => openTrade(r.dataset.trade, list)); }
 
@@ -2148,11 +2175,11 @@ function pageJournal(c, banner) {
           <div><div class="k">Contracts</div><div class="v">${s.contracts}</div></div>
           <div><div class="k">Followed plan</div><div class="v">${s.discipline === null ? "—" : fmtPct(s.discipline)}</div></div>
         </div></div></div>
-        <div class="tbl-wrap" style="padding:0 18px 12px">${tradeTable(ts, ["time", "symbol", "side", "qty", "points", "r", "net", "setup", "plan"])}</div>` : ""}
+        <div class="tbl-wrap" style="padding:0 18px 12px">${tradeTable(ts, ["time", "symbol", "side", "qty", "size", "points", "r", "net", "pct", "setup", "plan"])}</div>` : ""}
         ${journalNotes(d)}
       </div>`;
     }).join("") + (dates.length > shown.length ? `<button class="btn" id="j-more" style="align-self:center">Load more days</button>` : "");
-  bindJournal(c);  AutoReview.paintMarket(c);
+  bindJournal(c); fillOpenPct(c); AutoReview.paintMarket(c);
   const more = $("#j-more", c); if (more) more.onclick = () => { App.journalLimit += 10; render(); };
   bindTradeRows(c);
   if (App.journalFocus) { const el = $("#day-" + App.journalFocus); if (el) el.scrollIntoView({ block: "start" }); App.journalFocus = null; }
@@ -2238,7 +2265,7 @@ function realizedBy(t, n) {
   const x = t.fills.filter(f => f.side === (t.dir > 0 ? "S" : "B")), ys = [...new Set(x.map(f => f.t.slice(0, n)))], R = realizedOf(t), out = {};
   if (!ys.length) return R ? { [t.date.slice(0, n)]: R } : out;
   if (ys.length === 1) return { [ys[0]]: R };
-  const Q = x.reduce((a, f) => a + f.q, 0), exact = x.every(f => f.b > 0), g = f => exact ? (f.p - f.b) * f.q * t.dir * (t.pv || 1) * (t.fx || 1) : 0, rest = R - x.reduce((a, f) => a + g(f), 0);
+  const Q = x.reduce((a, f) => a + f.q, 0), exact = x.every(f => f.b > 0), g = f => exact ? (f.p - f.b) * f.q * t.dir * (t.pv || 1) : 0, rest = R - x.reduce((a, f) => a + g(f), 0);
   x.forEach(f => { const y = f.t.slice(0, n); out[y] = (out[y] || 0) + g(f) + rest * f.q / Q; });
   return out;
 }
@@ -2308,9 +2335,9 @@ function pageTrades(c, banner) {
   const sts = {}; filtered().forEach(t => sts[t.status] = (sts[t.status] || 0) + 1);
   if (App.stF && !sts[App.stF]) App.stF = "";
   if (App.stF) trades = trades.filter(t => t.status === App.stF);
-  { const [a, b] = dateRange(); trades = trades.map(t => { const v = realizedIn(t, a, b); return { ...t, hk: v * HKD_RATE, hkPart: !t.open && Math.abs(v - realizedOf(t)) > .005 }; }); }
+  { const [a, b] = dateRange(); trades = trades.map(t => { const v = realizedIn(t, a, b); return { ...t, size: sizeOf(t), pct: pctOf(t, a, b), hk: v * HKD_RATE, hkPart: !t.open && Math.abs(v - realizedOf(t)) > .005 }; }); }
   const { key, dir } = App.sort;
-  trades = trades.slice().sort((a, b) => { const x = a[key], y = b[key]; return (x === y ? 0 : x === null ? 1 : y === null ? -1 : x < y ? -1 : 1) * dir; });
+  trades = trades.slice().sort((a, b) => { const x = a[key], y = b[key]; return x === y ? 0 : x === null ? 1 : y === null ? -1 : (x < y ? -1 : 1) * dir; });
   const s = Core.stats(trades);
   c.innerHTML = banner + `<div class="grid g-kpi">
     ${netTileHK(trades, s)}
@@ -2322,7 +2349,7 @@ function pageTrades(c, banner) {
     <span class="row log-act" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn" id="au-rv" title="一筆接一筆處理自動建議">快速複核 (${nReview})</button><button class="btn more-btn" id="lg-more" aria-expanded="false">更多</button><button class="btn ghost lg-x" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn lg-x" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn lg-x" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn lg-x" id="csv-btn">Export CSV</button></span></div>
     <form class="card-b row" id="sym-find" style="gap:8px;flex-wrap:wrap;padding-bottom:0"><input class="inp" id="sf-in" list="sf-list" autocomplete="off" autocapitalize="characters" placeholder="輸入代碼，例如 GLD" aria-label="搜尋代碼" style="width:200px" value="${App.filters.symbol === "all" ? "" : esc(App.filters.symbol)}"><datalist id="sf-list">${[...new Set((App.allTrades || App.trades).map(t => t.root))].sort().map(x => `<option value="${esc(x)}">`).join("")}</datalist><button class="btn primary" type="submit">搜尋</button>${App.filters.symbol === "all" ? "" : `<button class="btn" type="button" id="sf-x">顯示全部代碼</button>`}<span class="small muted" id="sf-msg" role="status">會搜尋全部帳戶和日期</span></form>
     <div class="card-b row" style="gap:8px;flex-wrap:wrap;padding-bottom:0"><span class="small muted">持倉狀態</span><div class="seg" id="st-f">${[["", `全部 (${Object.values(sts).reduce((a, b) => a + b, 0)})`], ...Object.entries(STATUS).filter(([k]) => sts[k]).map(([k, l]) => [k, `${l} (${sts[k]})`])].map(([v, l]) => `<button data-s="${v}" class="${(App.stF || "") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="card-b tbl-wrap" id="lg-tbl">${tradeTable(trades, ["dateX", "time", "symbol", "side", "qty", "entry", "exit", "points", "r", "netHK", "dur", "setup", "mistakes", "grade", "plan"], true)}</div></div>`;
+    <div class="card-b tbl-wrap" id="lg-tbl">${tradeTable(trades, ["dateX", "time", "symbol", "side", "qty", "size", "entry", "exit", "points", "r", "netHK", "pct", "dur", "setup", "mistakes", "grade", "plan"], true)}</div></div>`;
   if (App.filters.symbol !== "all" && trades.length) { const x = document.createElement("div"); x.className = "card"; x.id = "sym-chart"; c.append(x); AutoReview.symChart(x, trades).catch(e => { console.warn("sym chart", e); x.innerHTML = '<div class="card-b small muted">未能顯示日線圖，請重新載入。</div>'; }); }
   c.insertAdjacentHTML("beforeend", App.multi ? clsCard() + unkCard() : App.acctFills.some(f => f.fu) ? futuCards() : clsCard() + ibkrCards()); bindCls(c);
   // 搜尋代碼：清除所有其他篩選，確保有紀錄就一定找得到
@@ -2348,7 +2375,7 @@ function pageTrades(c, banner) {
   $("#au-cfg", c).onclick = () => AutoReview.openSettings(false);
   $("#au-exp", c).onclick = () => AutoReview.exportReview(filtered());
   $("#tag-file", c).onchange = e => { const f = e.target.files[0]; if (f) f.text().then(importSetupTags).catch(err => UI.toast("Couldn't import tags: " + err.message)); e.target.value = ""; };
-  bindTradeRows(c, trades.map(t => t.id));
+  bindTradeRows(c, trades.map(t => t.id)); fillOpenPct(c);
 }
 
 /* ---------- 新股（獨立統計，港元） ---------- */
@@ -3080,7 +3107,7 @@ function openTrade(id, list) {
     <button class="icon-btn" id="tr-prev" ${idx <= 0 ? "disabled" : ""} aria-label="Previous trade">‹</button><button class="icon-btn" id="tr-next" ${idx < 0 || idx >= App.drawerList.length - 1 ? "disabled" : ""} aria-label="Next trade">›</button><button class="icon-btn" onclick="closeDrawer()" aria-label="Close">✕</button></div>
   ${AutoReview.reviewTop(t)}
   <div class="drawer-b">
-    <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "未平倉" : fmt$(t.net)}</div>${t.open && t.exitQty > 0 ? `<div class="small muted">已平倉 ${+t.exitQty.toFixed(4)} 股，已實現 ${fmt$(realizedOf(t))}${t.rp !== null && t.rp !== undefined ? "（IBKR 數字，已扣費用）" : "（未扣佣金）"}；仍持有 ${+(t.entryQty - t.exitQty).toFixed(4)} 股。之後如有加倉，平均入場價會變，每股盈虧和毛盈虧只計已賣出的部分，按先買先賣計，IBKR 的成本計法可能不同</div>` : ""}${t.cur && t.cur !== "USD" ? `<div class="small muted">價格為 ${esc(t.cur)}，盈虧已換算成美元</div>` : ""}${t.cross ? `<div class="small muted">2026 年前已持有，入場日期不詳；平均入場價由 IBKR 的已實現盈虧推算。</div>` : ""}</div>
+    <div><div class="small muted">Net P&L</div><div class="score-big ${plClass(t.net)}">${t.open ? "未平倉" : fmt$(t.net)}</div><div class="row small" id="tr-pct" style="gap:6px 18px;flex-wrap:wrap;align-items:flex-start;margin:4px 0"><div><span class="muted">盈虧 %</span> ${pctCell({ ...t, pct: undefined })}</div><div><span class="muted">倉位</span> <b>${fmt$(sizeOf(t))}</b> <span class="muted">佔組合 ${fmtPct(sizeOf(t) / portOf())}</span></div></div>${t.open && t.exitQty > 0 ? `<div class="small muted">已平倉 ${+t.exitQty.toFixed(4)} 股，已實現 ${fmt$(realizedOf(t))}${t.rp !== null && t.rp !== undefined ? "（IBKR 數字，已扣費用）" : "（未扣佣金）"}；仍持有 ${+(t.entryQty - t.exitQty).toFixed(4)} 股。之後如有加倉，平均入場價會變，每股盈虧和毛盈虧只計已賣出的部分，按先買先賣計，IBKR 的成本計法可能不同</div>` : ""}${t.cur && t.cur !== "USD" ? `<div class="small muted">價格為 ${esc(t.cur)}，盈虧已換算成美元</div>` : ""}${t.cross ? `<div class="small muted">2026 年前已持有，入場日期不詳；平均入場價由 IBKR 的已實現盈虧推算。</div>` : ""}</div>
     <div class="kv">
       <div><div class="k">Points</div><div class="v ${plClass(t.points)}">${fmtPts(t.points)}</div></div>
       <div><div class="k">R-multiple</div><div class="v ${plClass(t.r)}">${fmtR(t.r)}</div></div>
