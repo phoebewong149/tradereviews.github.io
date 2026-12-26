@@ -150,6 +150,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeri
 .mkt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:11px 18px;border-bottom:1px solid var(--border-2);font-variant-numeric:tabular-nums}.mk-sig{font-weight:700;white-space:nowrap}.mk-sig i,.mk-key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}.mk-key{display:flex;flex-wrap:wrap;gap:6px 18px}
 .mini-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px}
 .mini-stats .k{font-size:11.5px;color:var(--muted)} .mini-stats .v{font-weight:650;font-variant-numeric:tabular-nums}
+.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--text);cursor:pointer;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px}.lnk:hover{color:var(--accent)}
+.pos-tbl th{text-transform:none}.pos-tbl td{vertical-align:top}.pos-in{width:92px;min-height:32px;padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums}.pos-no{border-color:var(--loss)}.pos-sum{margin-bottom:12px}.pos-sum .v{font-size:18px}.pos-note{margin-top:8px;line-height:1.6}
+@media (max-width:1180px){.pos-tbl thead{display:none}.pos-tbl,.pos-tbl tbody{display:block}.pos-tbl tr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;padding:14px 0;border-bottom:1px solid var(--border)}.pos-tbl td{display:block;padding:0;border:0;text-align:left!important;white-space:normal}.pos-tbl td.pos-s{grid-column:1/-1}.pos-tbl td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted)}.pos-tbl .pos-in{text-align:left;width:100%;max-width:140px}}
+@media (max-width:640px){.pos-tbl tr{grid-template-columns:1fr 1fr}#pos-card .card-h{flex-wrap:wrap}#j-new-date{flex:1}}
 .j-save{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:0 18px 16px}
 .notes-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 18px 16px}
 textarea{width:100%;min-height:90px;background:var(--card-2);border:1px solid var(--border);border-radius:9px;padding:9px 11px;resize:vertical;outline:none}
@@ -1668,6 +1672,7 @@ const ICONS = {
   ipo: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
   weekly: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l3 3 5-5"/>',
   dashboard: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
+  today: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   journal: '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h6"/>',
   trades: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   reports: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -1679,7 +1684,7 @@ const ICONS = {
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'
 };
-const PAGES = [["dashboard", "Dashboard"], ["journal", "Daily Journal"], ["trades", "Trade Log"], ["ipo", "新股"], ["weekly", "Weekly Review"], ["reports", "Reports"], ["playbook", "Playbook"], ["progress", "Progress Tracker"], ["config", "Settings"]];
+const PAGES = [["dashboard", "Dashboard"], ["today", "今日日誌"], ["journal", "Daily Journal"], ["trades", "Trade Log"], ["ipo", "新股"], ["weekly", "Weekly Review"], ["reports", "Reports"], ["playbook", "Playbook"], ["progress", "Progress Tracker"], ["config", "Settings"]];
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
 
 function renderShell() {
@@ -1700,7 +1705,7 @@ function renderTopbar(title, showFilters = true) {
   const acctSel = (App.accts || []).length ? `<select class="sel" id="f-acct" aria-label="帳戶">${opt("*", "全部帳戶", acctV)}${App.accts.map(a => opt(a, a, acctV)).join("")}</select>` : "";
   const catSel = App.allTrades && App.allTrades.some(t => t.cls !== "stock") ? `<select class="sel" id="f-cat" aria-label="交易分類">${CATS.map(([v, l]) => opt(v, l, f.cat || "stock")).join("")}</select>` : "";
   $("#topbar").innerHTML = `<button class="mnav-btn" aria-label="Open menu" onclick="mnavOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>${title}</h1>
-    ${["config", "playbook", "ipo"].includes(App.route) ? "" : acctSel + catSel}
+    ${["config", "playbook", "ipo", "today"].includes(App.route) ? "" : acctSel + catSel}
     ${showFilters ? `<div class="filters ${App.fOpen ? "open" : ""}">
       <select class="sel" id="f-range" aria-label="Date range">
         ${[["all", "All time"], ["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["ytd", "Year to date"], ["custom", "Custom range"]].map(([v, l]) => opt(v, l, f.range)).join("")}
@@ -1753,7 +1758,7 @@ function renderInner() {
   const c = $("#content");
   const r = App.route;
   const title = (PAGES.find(p => p[0] === r) || PAGES[0])[1];
-  renderTopbar(title, !["config", "playbook", "weekly", "ipo"].includes(r));
+  renderTopbar(title, !["config", "playbook", "weekly", "ipo", "today"].includes(r));
   const banner = hasSample() ? `<div class="banner"><span>You're looking at <b>sample data</b>. Import your own trades whenever you're ready.</span><span class="spacer"></span><button class="btn" onclick="removeSample()">Remove sample data</button></div>` : "";
   if (!App.trades.length && App.allTrades && App.allTrades.length && ["dashboard", "journal", "trades", "weekly", "reports", "progress"].includes(r)) {
     c.innerHTML = banner + `<div class="card empty"><h2>這個分類沒有交易</h2><p>請在頁頂改選其他分類。</p></div>`; return;
@@ -1762,7 +1767,7 @@ function renderInner() {
     c.innerHTML = banner + `<div class="card empty"><h2>Import your first trades</h2><p>Export your trade history from your trading platform as a CSV — Rithmic, NinjaTrader, Tradovate, TopstepX, thinkorswim and most others work — and drop it in. Your dashboard, calendar and reports build themselves from there.</p><div class="row" style="justify-content:center"><button class="btn primary" onclick="openImport()">Import trades</button><button class="btn" onclick="loadSample()">Explore with sample data</button></div><p class="small muted" style="margin-top:14px">Everything you add is stored privately in this browser. Nothing is uploaded.</p></div>`;
     return;
   }
-  const pages = { dashboard: pageDashboard, journal: pageJournal, trades: pageTrades, ipo: pageIpo, weekly: pageWeekly, reports: pageReports, playbook: pagePlaybook, progress: pageProgress, config: pageConfig };
+  const pages = { dashboard: pageDashboard, today: pageToday, journal: pageJournal, trades: pageTrades, ipo: pageIpo, weekly: pageWeekly, reports: pageReports, playbook: pagePlaybook, progress: pageProgress, config: pageConfig };
   (pages[r] || pageDashboard)(c, filterNote(r) + banner);
   const cf = $("#flt-clear", c); if (cf) cf.onclick = () => { App.draft = null; const f = App.filters, re = f.acct && f.acct !== "*"; Object.assign(f, { range: "all", from: "", to: "", symbol: "all", setup: "all", account: "all", acct: "*" }); App.stF = ""; App.logFilter = "all"; persistFilters(); re ? recompute() : render(); };
 }
@@ -1957,6 +1962,103 @@ window.addEventListener("cloudstatus", paintJournal);
 window.addEventListener("pagehide", commitJournal);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") commitJournal(); });
 window.addEventListener("journalmerged", e => { const { date, mine, out } = e.detail; ["plan", "review"].forEach(f => $$(`textarea[data-j="${date}|${f}"]`).forEach(t => { if (t.value === (mine[f] || "") || !jPend.has(date + "|" + f) && document.activeElement !== t) t.value = t.jBase = out[f] || ""; })); });
+const MK_KEY = `<div class="mk-key small t2"><b>大市信號（按 QQQ 當日收市）</b><span><i style="background:#15803d"></i>綠：21 EMA 上方</span><span><i style="background:#2563eb"></i>藍：21 EMA 下方、50 EMA 上方</span><span><i style="background:#dc2626"></i>紅：50 EMA 下方</span></div>`;
+const moodSel = d => { const m0 = (dayDoc(d).journal || {}).mood || ""; return `<select class="sel" data-mood="${d}" aria-label="Mood">${["", "Great", "Good", "Neutral", "Tired", "Stressed", "Tilted"].map(m => `<option ${m === m0 ? "selected" : ""} value="${m}">${m ? "Mood: " + m : "Mood…"}</option>`).join("")}</select>`; };
+const journalNotes = d => { const j = dayDoc(d).journal || {}; return `<div class="notes-grid"><label class="f">Pre-market plan<textarea data-j="${d}|plan" placeholder="Bias, key levels, what an A+ setup looks like today…">${esc(j.plan || "")}</textarea></label>
+          <label class="f">Post-session review<textarea data-j="${d}|review" placeholder="What did I do well? Where did I deviate? One thing to fix tomorrow.">${esc(j.review || "")}</textarea></label></div>
+        <div class="j-save"><button class="btn primary" data-jsave="${d}">儲存日誌</button><span class="small t2" data-jst="${d}" role="status"></span></div>`; };
+function bindJournal(c) {
+  $$("textarea[data-j]", c).forEach(t => t.oninput = () => { const [d, k] = t.dataset.j.split("|"); saveJournalField(d, k, t.value, t.jBase === undefined ? t.defaultValue : t.jBase); });
+  $$("[data-jsave]", c).forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => saveJournalNow(b.dataset.jsave); }); paintJournal();
+  $$("[data-mood]", c).forEach(s => s.onchange = () => saveJournalField(s.dataset.mood, "mood", s.value, (dayDoc(s.dataset.mood).journal || {}).mood));
+}
+
+/* ---------- 今日日誌：持倉總覽 + 寫日誌 ---------- */
+const nyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+/* 全部帳戶、全部分類的持倉，不受頁頂篩選影響。成本由「總買入 − 總賣出 + 費用 + 已實現」倒推，已實現＋未實現必定等於總盈虧 */
+function openPositions() {
+  const all = App.acct && !App.multi ? Core.enrich(Core.buildTrades(App.fills, settings()), settings(), App.annMap) : App.allTrades || [];
+  return all.filter(t => t.open).map(t => {
+    const pv = (t.pv || 1) * t.dir, rem = +(t.entryQty - t.exitQty).toFixed(6), got = t.exitQty > 0 ? realizedOf(t) : 0;
+    const at = px => pv * (t.exitNotional - t.entryNotional + rem * px) - t.commission - got;
+    const a = App.annMap[t.id] || {}, stop = +(a.cs ?? a.stop) || 0;
+    return { t, rem, got, at, pv, stop, cost: (got + t.commission - pv * (t.exitNotional - t.entryNotional)) / (pv * rem), man: a.px && +a.px.p > 0 ? a.px : null };
+  }).filter(p => p.rem > 0);
+}
+const pxNum = v => (+v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 });
+let posQ = {}, posBusy = "", posMsg = "";
+function posHtml() {
+  const C = AutoReview.cfg(), A = +C.account > 0 ? +C.account : 20000, R1 = Core.oneR(settings()), P = openPositions(), sl = d => d.slice(5, 10).replace("-", "/");
+  P.forEach(p => {
+    const q = posQ[p.t.symbol], f = q && (q.f[p.t.id] ?? 1), auto = q && q.c > 0 && f > 0 ? { p: q.c * f, d: q.d } : null;
+    p.auto = !!auto; p.px = auto || (p.man ? { p: +p.man.p, d: p.man.at, m: 1 } : null);
+    if (p.px) { p.mv = Math.abs(p.rem * p.px.p * p.pv); p.un = p.at(p.px.p); p.pct = p.mv / A * 100; p.ret = p.un / Math.abs(p.rem * p.cost * p.pv) * 100; }
+    if (p.stop) { p.sv = p.at(p.stop); p.dist = p.px ? (p.stop / p.px.p - 1) * 100 : null; p.hit = p.px && (p.t.dir > 0 ? p.stop >= p.px.p : p.stop <= p.px.p); }
+  });
+  P.sort((a, b) => (b.mv ?? -1) - (a.mv ?? -1));
+  const by = {}; App.fills.forEach(f => { if (!(by[f.a] >= f.t)) by[f.a] = f.t; });
+  const cover = Object.entries(by).map(([a, t]) => `${esc(a)} 至 ${t.slice(0, 10).replace(/-/g, "/")}`).join("；");
+  const hold = ipoData().own.filter(x => x.st === "hold").length;
+  const note = `<div class="small muted pos-note">按已匯入的成交計算（${cover || "未有成交"}）。之後的買賣，以及紀錄開始前已買入的股票，不會顯示。${hold ? `另有 ${hold} 隻中籤新股未賣，請看<a href="#ipo">新股</a>。` : ""}</div>`;
+  if (!P.length) return `<div class="card-h"><h3>持倉總覽</h3></div><div class="card-b"><p class="t2">已匯入的紀錄沒有未平倉的持倉。</p>${note}</div>`;
+  const priced = P.filter(p => p.px), sum = (l, k) => l.reduce((a, p) => a + p[k], 0), no = P.length - priced.length, st = P.filter(p => p.stop), ns = P.filter(p => !p.stop && p.t.cls !== "fund").length, pctT = sum(priced, "pct"), got = P.filter(p => p.t.exitQty > 0), days = priced.filter(p => !p.px.m).map(p => p.px.d).sort();
+  const kv = (k, v, x = "") => `<div><div class="k">${k}</div><div class="v">${v}</div><div class="small muted">${x}</div></div>`, sg = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+  const left = no ? `未計 ${no} 個沒有現價的持倉` : "";
+  const row = p => { const t = p.t, u = !t.cur || t.cur === "USD" ? "USD$" : t.cur === "EUR" ? "EUR€" : t.cur === "GBP" ? "GBP£" : t.cur + "$", big = t.cls !== "fund" && p.pct > C.maxPosPct, tot = t.entryQty;
+    return `<tr data-pos="${t.id}"><td class="pos-s"><button class="lnk" data-pos-open="${t.id}">${esc(t.symbol)}</button>${t.cls === "fund" ? ' <span class="badge">長線</span>' : ""}${t.dir < 0 ? ' <span class="badge">做空</span>' : ""}<div class="small muted">${esc(t.account)} · ${sl(t.date)} 入場</div></td>
+      <td class="r" data-l="持股／成本"><div>${+p.rem.toFixed(4)} 股<div class="small muted">成本 ${u}${pxNum(p.cost)}</div></div></td>
+      <td class="r" data-l="現價"><div>${p.auto ? `${u}${pxNum(p.px.p)}<div class="small muted">${sl(p.px.d)}</div>` : `<input class="inp pos-in" data-pos-px="${t.id}" inputmode="decimal" autocomplete="off" placeholder="輸入現價" aria-label="${esc(t.symbol)} 現價" value="${p.man ? esc(String(p.man.p)) : ""}"><div class="small muted">${p.man ? `${u} 手動 ${sl(p.man.at)}` : u}</div>`}</div></td>
+      <td class="r" data-l="佔組合"><div>${p.px ? `<b class="${big ? "loss" : ""}">${p.pct.toFixed(1)}%</b><div class="small muted">${fmt$(p.mv)}</div>${big ? `<div class="small loss">超過 ${C.maxPosPct}% 上限</div>` : ""}` : "—"}</div></td>
+      <td class="r" data-l="未實現盈虧"><div>${p.px ? `<b class="${plClass(p.un)}">${fmt$(p.un)}</b><div class="small ${plClass(p.un)}">${sg(p.ret)}</div>` : "—"}</div></td>
+      <td class="r" data-l="止蝕價"><div><input class="inp pos-in ${p.stop || t.cls === "fund" ? "" : "pos-no"}" data-pos-stop="${t.id}" inputmode="decimal" autocomplete="off" placeholder="未設定" aria-label="${esc(t.symbol)} 止蝕價" value="${p.stop || ""}"><div class="small ${p.hit ? "loss" : "muted"}">${!p.stop ? "" : p.hit ? "現價已穿止蝕價" : p.dist === null ? "" : `距現價 ${sg(p.dist)}`}</div></div></td>
+      <td class="r" data-l="到止蝕價的盈虧"><div>${p.stop ? `<span class="${plClass(p.sv)}">${fmt$(p.sv)}</span><div class="small muted">${fmtR(p.sv / R1)}</div>` : "—"}</div></td>
+      <td class="r" data-l="已實現盈虧"><div>${t.exitQty > 0 ? `<b class="${plClass(p.got)}">${fmt$(p.got)}</b><div class="small muted">已賣 ${+t.exitQty.toFixed(4)}／${+tot.toFixed(4)} 股</div>` : '<span class="muted">未賣出</span>'}</div></td></tr>`; };
+  return `<div class="card-h"><h3>持倉總覽</h3><span class="spacer"></span><span class="small muted" role="status">${posBusy || posMsg || (days.length ? `股價日期 ${days[0] === days[days.length - 1] ? days[0].replace(/-/g, "/") : sl(days[0]) + " 至 " + sl(days[days.length - 1])}` : "")}</span><button class="btn sm" id="pos-up" ${posBusy ? "disabled" : ""}>${AutoReview.hasKey() ? "更新股價" : "輸入 Twelve Data key"}</button></div>
+    <div class="card-b"><div class="mini-stats pos-sum">${kv("持倉", P.length + " 個", ns ? `<span class="loss">${ns} 個未設止蝕價</span>` : P.some(p => !p.stop) ? "主動交易全部已設止蝕價" : "全部已設止蝕價")}${kv("佔組合", priced.length ? pctT.toFixed(1) + "%" : "—", priced.length ? `市值 ${fmt$(sum(priced, "mv"))}` : left)}${kv("未實現盈虧", priced.length ? `<span class="${plClass(sum(priced, "un"))}">${fmt$(sum(priced, "un"))}</span>` : "—", left)}${kv("已實現盈虧（已賣部分）", got.length ? `<span class="${plClass(sum(got, "got"))}">${fmt$(sum(got, "got"))}</span>` : "—", got.length ? `${got.length} 個持倉曾部分賣出` : "")}</div>
+    <div class="tbl-wrap"><table class="tbl pos-tbl"><thead><tr><th>代碼</th><th class="r">持股／成本</th><th class="r">現價</th><th class="r">佔組合</th><th class="r">未實現盈虧</th><th class="r">止蝕價</th><th class="r">到止蝕價的盈虧</th><th class="r">已實現盈虧</th></tr></thead><tbody>${P.map(row).join("")}</tbody></table></div>
+    ${st.length ? `<div class="small pos-note">如果全部跌到止蝕價：<b class="${plClass(sum(st, "sv"))}">${fmt$(sum(st, "sv"))}</b>（${fmtR(sum(st, "sv") / R1)}）${P.length > st.length ? `，未計 ${P.length - st.length} 個未設止蝕價的持倉` : ""}。未計跳空和滑價。</div>` : ""}
+    <div class="small muted pos-note">佔組合 = 市值 ÷ 設定的組合總值 ${fmt$(A)}。${pctT > 100 ? "<b>合計超過 100%，即用了孖展，或設定的組合總值低於實際。</b>" : ""}盈虧已扣已付費用。</div>${note}</div>`;
+}
+function paintPos() {
+  const el = $("#pos-card"); if (!el) return;
+  if (el.contains(document.activeElement) && document.activeElement.tagName === "INPUT") { el.dataset.wait = 1; return; }   // 正在輸入：寫完才重畫
+  delete el.dataset.wait; el.innerHTML = posHtml();
+  const num = x => { const v = x.value.trim().replace(/USD|HKD|[$,\s]/gi, ""); return v === "" ? 0 : +v; };
+  const save = (x, id, mk, msg) => { const v = num(x), p = openPositions().find(o => o.t.id === id); if (!(v >= 0) || !isFinite(v)) { UI.toast("請輸入正確的價格（數字）"); x.value = x.defaultValue; return; } if (!p) return; saveAnn(p.t, mk(v), true); UI.toast(v ? msg : "已清除"); setTimeout(paintPos, 0); };
+  $$("[data-pos-stop]", el).forEach(x => x.onchange = () => save(x, x.dataset.posStop, v => ({ cs: v }), "已儲存止蝕價"));
+  $$("[data-pos-px]", el).forEach(x => x.onchange = () => save(x, x.dataset.posPx, v => ({ px: v ? { p: v, at: nyToday() } : null }), "已儲存現價"));
+  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter") x.blur(); }; });
+  $$("[data-pos-open]", el).forEach(b => b.onclick = () => openTrade(b.dataset.posOpen, $$("[data-pos-open]", el).map(x => x.dataset.posOpen)));
+  const u = $("#pos-up", el); if (u) u.onclick = () => AutoReview.hasKey() ? loadPosPx(true) : AutoReview.openSettings(true);
+}
+async function loadPosPx(force) {
+  if (posBusy) return; const ts = openPositions().map(p => p.t), syms = [...new Set(ts.filter(t => (!t.cur || t.cur === "USD") && AutoReview.priceable(t.symbol)).map(t => t.symbol))];
+  let n = 0, bad = ""; posMsg = "";
+  for (const s of syms) { const q = await AutoReview.lastPx(s, ts.filter(t => t.symbol === s)); if (q) posQ[s] = q; }
+  paintPos(); if (!AutoReview.hasKey()) return;
+  const old = syms.filter(s => AutoReview.pxStale(posQ[s], force)); if (!old.length) { if (force) { posMsg = "股價已是最新"; paintPos(); } return; }
+  try {
+    for (const s of old) {
+      posBusy = `正在更新股價 ${++n}/${old.length}`; paintPos();
+      try { const q = await AutoReview.lastPx(s, ts.filter(t => t.symbol === s), true); if (q) { if (posQ[s] && q.at === posQ[s].at) bad = `${s} 未能更新，顯示的是 ${q.d.slice(5).replace("-", "/")} 的價格`; posQ[s] = q; } else bad = `${s} 未有股價資料`; } catch (e) { bad = String(e.message).startsWith("badkey") ? "Twelve Data key 無效" : "部分股價未能更新，請稍後再試"; if (/^(badkey|network|ratelimit)/.test(e.message)) break; }
+      if (!$("#pos-card")) break;
+    }
+  } finally { posBusy = ""; posMsg = bad; paintPos(); }
+}
+function pageToday(c) {
+  commitJournal();
+  const d = App.todayDate || nyToday(), ts = (App.allTrades || []).filter(t => t.date === d);
+  c.innerHTML = `<div class="card" id="pos-card">${posHtml()}</div>
+    <div class="card day-card" id="day-${d}"><div class="day-h"><span class="d">${fmtDate(d)}</span>${d === nyToday() ? '<span class="badge">今日（美東）</span>' : ""}<span class="spacer"></span>${moodSel(d)}
+      <input type="date" class="inp" id="j-new-date" value="${d}" aria-label="Journal date"><button class="btn" id="j-new">+ Journal entry</button></div>
+      <div class="mkt" data-mkt="${d}"><span class="small muted">正在讀取大市資料…</span></div>
+      ${ts.length ? `<div class="tbl-wrap" style="padding:8px 18px 12px">${tradeTable(ts, ["time", "symbol", "side", "qty", "points", "r", "net", "setup", "plan"])}</div>` : `<div class="small muted" style="padding:12px 18px">這日未有已匯入的入場交易。</div>`}
+      ${journalNotes(d)}
+    </div><div class="row">${MK_KEY}<span class="spacer"></span><a class="small" href="#journal">查看以往日誌</a></div>`;
+  bindJournal(c); bindTradeRows(c); paintPos(); loadPosPx(); AutoReview.paintMarket(c);
+  $("#j-new", c).onclick = () => { const v = $("#j-new-date").value; if (!v) return; App.todayDate = v === nyToday() ? null : v; render(); const el = $(`[data-j="${v}|plan"]`); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); } };
+}
+
 function pageJournal(c, banner) {
   commitJournal();
   const trades = filtered();
@@ -1970,14 +2072,12 @@ function pageJournal(c, banner) {
   let dates = Object.keys(byDay).sort().reverse();
   if (App.journalFocus) { dates = dates.filter(d => d === App.journalFocus).concat(dates.filter(d => d !== App.journalFocus)); }
   const shown = dates.slice(0, App.journalLimit);
-  const moods = ["", "Great", "Good", "Neutral", "Tired", "Stressed", "Tilted"];
-  c.innerHTML = banner + `<div class="row"><span class="t2">${dates.length} day${dates.length === 1 ? "" : "s"}</span><span class="spacer"></span>
-    <input type="date" class="inp" id="j-new-date" value="${isoD(new Date())}" aria-label="Journal date"><button class="btn" id="j-new">+ Journal entry</button></div><div class="mk-key small t2"><b>大市信號（按 QQQ 當日收市）</b><span><i style="background:#15803d"></i>綠：21 EMA 上方</span><span><i style="background:#2563eb"></i>藍：21 EMA 下方、50 EMA 上方</span><span><i style="background:#dc2626"></i>紅：50 EMA 下方</span></div>` +
+  c.innerHTML = banner + `<div class="row"><span class="t2">${dates.length} day${dates.length === 1 ? "" : "s"}</span><span class="spacer"></span><a class="small" href="#today">到「今日日誌」寫新日誌</a></div>${MK_KEY}` +
     shown.map(d => {
       const ts = byDay[d], s = Core.stats(ts), j = dayDoc(d).journal || {};
       return `<div class="card day-card" id="day-${d}">
         <div class="day-h"><span class="d">${fmtDate(d)}</span><span class="${plClass(s.net)}" style="font-weight:700">Net P&L ${fmt$(s.net)}</span>${App.journalFocus === d ? '<span class="badge">Selected</span>' : ""}<span class="spacer"></span>
-          <select class="sel" data-mood="${d}" aria-label="Mood">${moods.map(m => `<option ${m === (j.mood || "") ? "selected" : ""} value="${m}">${m ? "Mood: " + m : "Mood…"}</option>`).join("")}</select></div>
+          ${moodSel(d)}</div>
         <div class="mkt" data-mkt="${d}"><span class="small muted">正在讀取大市資料…</span></div>
         ${ts.length ? `<div class="day-b"><div>${sparkline(ts)}</div><div><div class="mini-stats">
           <div><div class="k">Total trades</div><div class="v">${s.count}</div></div>
@@ -1990,22 +2090,11 @@ function pageJournal(c, banner) {
           <div><div class="k">Followed plan</div><div class="v">${s.discipline === null ? "—" : fmtPct(s.discipline)}</div></div>
         </div></div></div>
         <div class="tbl-wrap" style="padding:0 18px 12px">${tradeTable(ts, ["time", "symbol", "side", "qty", "points", "r", "net", "setup", "plan"])}</div>` : ""}
-        <div class="notes-grid"><label class="f">Pre-market plan<textarea data-j="${d}|plan" placeholder="Bias, key levels, what an A+ setup looks like today…">${esc(j.plan || "")}</textarea></label>
-          <label class="f">Post-session review<textarea data-j="${d}|review" placeholder="What did I do well? Where did I deviate? One thing to fix tomorrow.">${esc(j.review || "")}</textarea></label></div>
-        <div class="j-save"><button class="btn primary" data-jsave="${d}">儲存日誌</button><span class="small t2" data-jst="${d}" role="status"></span></div>
+        ${journalNotes(d)}
       </div>`;
     }).join("") + (dates.length > shown.length ? `<button class="btn" id="j-more" style="align-self:center">Load more days</button>` : "");
-  $$("textarea[data-j]", c).forEach(t => t.oninput = () => { const [d, k] = t.dataset.j.split("|"); saveJournalField(d, k, t.value, t.jBase === undefined ? t.defaultValue : t.jBase); });
-  $$("[data-jsave]", c).forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => saveJournalNow(b.dataset.jsave); }); paintJournal();
-  $$("[data-mood]", c).forEach(s => s.onchange = () => saveJournalField(s.dataset.mood, "mood", s.value, (dayDoc(s.dataset.mood).journal || {}).mood));
-  AutoReview.paintMarket(c);
+  bindJournal(c);  AutoReview.paintMarket(c);
   const more = $("#j-more", c); if (more) more.onclick = () => { App.journalLimit += 10; render(); };
-  $("#j-new", c).onclick = () => {
-    const d = $("#j-new-date").value; if (!d) return;
-    if (!byDay[d]) { const doc = JSON.parse(JSON.stringify(dayDoc(d))); doc.journal = { ...(doc.journal || {}), plan: (doc.journal || {}).plan || " " }; Store.saveDay(d, doc); }
-    App.journalFocus = d; App.filters.range = "all"; render();
-    setTimeout(() => { const el = $(`[data-j="${d}|plan"]`); if (el) el.focus(); }, 50);
-  };
   bindTradeRows(c);
   if (App.journalFocus) { const el = $("#day-" + App.journalFocus); if (el) el.scrollIntoView({ block: "start" }); App.journalFocus = null; }
 }
@@ -2922,7 +3011,7 @@ function saveAnn(t, patch, immediate) {
 }
 
 function openTrade(id, list) {
-  const t = App.trades.find(x => x.id === id); if (!t) return;
+  const t = App.trades.find(x => x.id === id) || (App.allTrades || []).find(x => x.id === id); if (!t) return;
   const same = App.drawerTrade === id && $("#drawer .drawer-b"), keepTop = same ? same.scrollTop : 0, keepChart = same && $("#px-chart") ? $("#px-chart").innerHTML : "";
   App.drawerTrade = id; App.drawerList = list || App.drawerList || filtered().map(x => x.id);
   const st = settings(), a = App.annMap[t.id] || t.ann || {}, setup = st.setups.find(s => s.id === a.setup);
@@ -4631,6 +4720,19 @@ const AutoReview = window.AutoReview = (() => {
   /* ---------- 每日日誌：QQQ、SPY 當日表現及大市信號（按 QQQ 當日收市，EMA 21 / EMA 50） ---------- */
   const nyT = ms => new Date(ms).toLocaleString("sv-SE", { timeZone: "America/New_York" });
   const doneBars = rec => { const b = rec && rec.bars; if (!b) return null; const at = nyT(rec.at), n = b.d.length - 1; return b.d[n] === at.slice(0, 10) && at.slice(11, 16) < "16:15" ? { d: b.d.slice(0, n), c: b.c.slice(0, n) } : b; };   // 未收市的一日不計
+  /* 持倉現價：最新一日的日線收市（開市時是當時價）。未收市的一日只用作現價，不寫入股價快取，以免影響自動覆盤 */
+  async function lastPx(sym, ts, fresh) {
+    const k = tdSymbol(sym); let rec = null, lp = null; try { rec = await pGet(k); lp = await pGet("~px:" + k); } catch (e) {}
+    if (fresh) {
+      const r = await fetchBars(k); if (!r.bars) return lp || rec && rec.bars ? lastPx(sym, ts) : null;
+      const at = Date.now(), n = r.bars.d.length - 1, ny = nyT(at), part = r.bars.d[n] === ny.slice(0, 10) && ny.slice(11, 16) < "16:15", b = r.bars;
+      lp = { at, d: b.d[n], c: b.c[n] }; await pPut("~px:" + k, lp);
+      if (part) ["d", "o", "h", "l", "c", "v"].forEach(x => b[x] = b[x].slice(0, n)); if (b.d.length) { rec = { at, bars: b }; await pPut(k, rec); }
+    }
+    const b = rec && rec.bars; if (!b && !lp) return null; const n = b ? b.d.length - 1 : -1, use = lp && (!b || lp.d > b.d[n] || lp.at >= rec.at) ? lp : { at: rec.at, d: b.d[n], c: b.c[n] };
+    return { ...use, f: Object.fromEntries(ts.map(t => [t.id, b ? splitF(t, b) : 1])) };
+  }
+  const pxStale = (q, force) => { if (!q) return true; if (force) return Date.now() - q.at > 6e4; const ny = nyT(Date.now()), wd = new Date(ny.slice(0, 10) + "T12:00:00Z").getUTCDay(), open = wd > 0 && wd < 6 && ny.slice(11, 16) >= "09:30" && ny.slice(11, 16) < "16:15"; return Date.now() - q.at > (open ? 15 * 6e4 : 12 * 36e5) || (!open && nyT(q.at).slice(0, 10) === q.d && nyT(q.at).slice(11, 16) < "16:15"); };
   const mktTried = {};
   async function idxBars(sym, need) {
     let rec = null; try { rec = await pGet(sym); } catch (e) {}
@@ -4799,7 +4901,7 @@ const AutoReview = window.AutoReview = (() => {
     };
     $("#au-clear").onclick = async () => { const db = await openP(); db.transaction("bars", "readwrite").objectStore("bars").clear(); UI.toast("已清除股價快取"); };
   }
-  return { cfg, setCfg, marketDay, paintMarket, symChart, priceable, ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, autoTick, openReview, startReview, stopHtml, cfg, endReview, reviewTop, reviewFoot, chartHtml, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
+  return { lastPx, pxStale, cfg, setCfg, marketDay, paintMarket, symChart, priceable, ruleChecks, ruleHintHtml, rulesBar, applyRules, ensureRules, autoTick, openReview, startReview, stopHtml, cfg, endReview, reviewTop, reviewFoot, chartHtml, run, box, bindBox, accept, pending, needsHuman, exportReview, openSettings, classify, mistakes, MISTAKES, hasKey: () => !!getKey(), _barsFor: barsFor, _pPut: pPut };
 })();
 
 /* ===== Autocorrect: fixes common misspellings as you type (Backspace right after a fix undoes it) ===== */
