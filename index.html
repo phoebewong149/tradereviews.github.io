@@ -2603,7 +2603,7 @@ function bindSymRows(c, rows) {
 function timeBucket() { if (!App.timeBucket) { let v = 30; try { v = +localStorage.getItem("tj.timeBucket") || 30; } catch {} App.timeBucket = [15, 30, 60].includes(v) ? v : 30; } return App.timeBucket; }
 function pageReports(c, banner) {
   const trades = filtered(), s = Core.stats(trades), tab = App.reportTab;
-  const tabs = [["overview", "Overview"], ["setups", "Setups"], ["mistakes", "Mistakes"], ["time", "Day & time"], ["duration", "Duration"], ["side", "Long vs short"], ["symbols", "Symbols"], ["rmult", "R-multiples"], ["emotion", "Emotions"], ["progress", "Progress Tracker"]];
+  const tabs = [["overview", "Overview"], ["setups", "Setups"], ["mistakes", "Mistakes"], ["progress", "Progress Tracker"], ["emotion", "Emotions"], ["symbols", "Symbols"], ["duration", "Duration"], ["rmult", "R-multiples"], ["side", "Long vs short"], ["time", "Day & time"]];
   let body = "", draws = [];
   repId = 0;
   if (tab === "overview") {
