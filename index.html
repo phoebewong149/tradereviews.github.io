@@ -389,10 +389,10 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 @media (min-width:861px){#lg-tbl th,#lg-tbl td{padding-left:6px;padding-right:6px}}
 /* 倉位計算機 */
 .pc-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pc-in .inp,.pc-in .sel{width:100%;min-height:40px;font-size:16px}
-.pc-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pc-top b{font-size:24px}
-.pc-t{width:100%;border-collapse:collapse;table-layout:fixed}.pc-t th,.pc-t td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--border);vertical-align:top;font-variant-numeric:tabular-nums}.pc-t tr>:first-child{text-align:left;width:19%;color:var(--text-2);font-weight:600}.pc-t td{font-weight:700}.pc-t small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-t .pc-q{font-size:20px;color:var(--accent)}.pc-w{color:var(--warn)!important}
-@media (max-width:600px){.pc-in{grid-template-columns:1fr 1fr}.pc-t,.pc-t tbody,.pc-t thead{display:block}.pc-t tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--border);padding:7px 0}.pc-t tr>:first-child{grid-column:1/-1;width:auto;padding-bottom:0;font-size:12px}.pc-t th,.pc-t td{border:0;padding:3px 2px;font-size:13px}.pc-t small{font-size:11px}}
-@media (max-width:380px){.pc-t th,.pc-t td{padding:3px 0;font-size:12px}}
+.pc-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pc-top b{font-size:24px}.pc-hi b,.pc-hi .t2{color:var(--loss)}
+.pc-t{width:100%;border-collapse:collapse;table-layout:fixed}.pc-t th,.pc-t td{padding:10px 5px;text-align:right;border-bottom:1px solid var(--border);vertical-align:top;font-variant-numeric:tabular-nums}.pc-t tr>:first-child{text-align:left;width:15%;color:var(--text-2);font-weight:600}.pc-t td{font-weight:700}.pc-t small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-t .pc-q{font-size:20px;color:var(--accent)}.pc-w{color:var(--warn)!important}
+.pc-c{display:none}
+@media (max-width:600px){.pc-in{grid-template-columns:1fr 1fr}.pc-t{display:none}.pc-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pc-c>div{border:1px solid var(--border);border-radius:10px;padding:10px}.pc-c h4{margin:0 0 6px;font-size:13px}.pc-c p{margin:0;padding:4px 0;border-top:1px solid var(--border)}.pc-c span:first-child:not(.pc-q){display:block;font-size:12px;color:var(--text-2)}.pc-c b{font-size:14px;font-variant-numeric:tabular-nums}.pc-c small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-c .pc-q{font-size:20px;color:var(--accent)}}
 </style>
 <script data-goatcounter="https://drozier.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -2239,7 +2239,7 @@ function openPositions() {
 const pxNum = v => (+v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 });
 let posQ = {}, posBusy = "", posMsg = "", posLong = false;   // posLong：長線倉位是否展開，預設收起
 /* 倉位計算機：股數 = 組合總值 × 風險 % ÷ 每股止蝕距離，向下取整。只計算，不儲存、不改 1R 設定 */
-const CALC_RISK = [0.3, 0.4, 0.5];
+const CALC_RISK = [0.2, 0.3, 0.4, 0.5], CALC_ACCT = 30000;   // 預設組合總值，與「設定」的 1R 分開
 let calcIn = { e: "", s: "", a: "", c: "USD" };
 function calcPos(entry, stop, acct, pct, fx = 1) {   // acct 是美元；fx = 1 美元兌股價貨幣
   const dist = Math.abs(entry - stop), risk = acct * fx * pct / 100, q = Math.floor(risk / dist + 1e-9);
@@ -2250,19 +2250,20 @@ function calcOut() {
   const m = (v, h = hk) => (h ? "HKD$" : "USD$") + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), us = v => hk ? `<small>${m(v / fx, false)}</small>` : "";
   if (!(e > 0 && s > 0 && a > 0)) return `<div class="small muted">填好入場價、止蝕價和組合總值，結果會即時顯示。</div>`;
   if (e === s) return `<div class="small pc-w">入場價和止蝕價相同，計不到倉位。</div>`;
-  const R = CALC_RISK.map(p => calcPos(e, s, a, p, fx)), row = (l, f) => `<tr><td>${l}</td>${R.map(x => `<td>${f(x)}</td>`).join("")}</tr>`;
-  return `<div class="pc-top"><span class="t2">止蝕幅度 SL %</span><b>${(Math.abs(e - s) / e * 100).toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
-    <table class="pc-t"><thead><tr><th>組合風險</th>${CALC_RISK.map(p => `<th>${p}%</th>`).join("")}</tr></thead><tbody>
-    ${row("倉位金額", x => m(x.size) + us(x.size))}
-    ${row("倉位 %", x => `${x.pos.toFixed(2)}%${x.pos > 100 ? `<small class="pc-w">超過組合總值</small>` : ""}`)}
-    ${row("股數", x => `<span class="pc-q">${x.q.toLocaleString("en-US")}</span>${x.q ? "" : `<small class="pc-w">不足一股</small>`}`)}
-    ${row("止蝕金額", x => m(x.loss) + us(x.loss) + `<small>上限 ${m(x.risk)}</small>`)}</tbody></table>
+  const slp = Math.round(Math.abs(e - s) / e * 1e4) / 100;   // 超過 5% 用紅字提醒
+  const R = CALC_RISK.map(p => calcPos(e, s, a, p, fx)), L = [["倉位金額", x => m(x.size) + us(x.size)],
+    ["倉位 %", x => `${x.pos.toFixed(2)}%${x.pos > 100 ? `<small class="pc-w">超過組合總值</small>` : ""}`],
+    ["股數", x => `<span class="pc-q">${x.q.toLocaleString("en-US")}</span>${x.q ? "" : `<small class="pc-w">不足一股</small>`}`],
+    ["止蝕金額", x => m(x.loss) + us(x.loss) + `<small>上限 ${m(x.risk)}</small>`]];
+  return `<div class="pc-top${slp > 5 ? " pc-hi" : ""}"><span class="t2">止蝕幅度 SL %</span><b>${slp.toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
+    <table class="pc-t"><thead><tr><th>組合風險</th>${CALC_RISK.map(p => `<th>${p}%</th>`).join("")}</tr></thead><tbody>${L.map(([l, f]) => `<tr><td>${l}</td>${R.map(x => `<td>${f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <div class="pc-c">${R.map((x, i) => `<div><h4>組合風險 ${CALC_RISK[i]}%</h4>${L.map(([l, f]) => `<p><span>${l}</span><b>${f(x)}</b></p>`).join("")}</div>`).join("")}</div>
     <div class="small muted">股數向下取整，所以實際止蝕金額不會超過上限。未計佣金和跳空。${hk ? "港股要再按每手股數向下調整；匯率 1 美元 = 7.8 港元。" : ""}</div>`;
 }
 function openCalc() {
-  if (!calcIn.a) calcIn.a = String(portOf());
+  if (!calcIn.a) calcIn.a = String(CALC_ACCT);
   const f = (k, l, p) => `<label class="f">${l}<input class="inp" inputmode="decimal" autocomplete="off" data-pc="${k}" value="${esc(calcIn[k])}" placeholder="${p}"></label>`;
-  openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("a", "組合總值（USD$）", "20000")}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
+  openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("a", "組合總值（USD$）", "30000")}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
   $$("[data-pc]").forEach(x => x.oninput = () => { calcIn[x.dataset.pc] = x.value; $("#pc-out").innerHTML = calcOut(); });
   $('[data-pc="e"]').focus();
 }
