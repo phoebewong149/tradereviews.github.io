@@ -389,7 +389,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 @media (min-width:861px){#lg-tbl th,#lg-tbl td{padding-left:6px;padding-right:6px}}
 /* 倉位計算機 */
 .pc-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pc-in .inp,.pc-in .sel{width:100%;min-height:40px;font-size:16px}
-.pc-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pc-top b{font-size:24px}
+.pc-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pc-top b{font-size:24px}.pc-hi b,.pc-hi .t2{color:var(--loss)}
 .pc-t{width:100%;border-collapse:collapse;table-layout:fixed}.pc-t th,.pc-t td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--border);vertical-align:top;font-variant-numeric:tabular-nums}.pc-t tr>:first-child{text-align:left;width:19%;color:var(--text-2);font-weight:600}.pc-t td{font-weight:700}.pc-t small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-t .pc-q{font-size:20px;color:var(--accent)}.pc-w{color:var(--warn)!important}
 @media (max-width:600px){.pc-in{grid-template-columns:1fr 1fr}.pc-t,.pc-t tbody,.pc-t thead{display:block}.pc-t tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--border);padding:7px 0}.pc-t tr>:first-child{grid-column:1/-1;width:auto;padding-bottom:0;font-size:12px}.pc-t th,.pc-t td{border:0;padding:3px 2px;font-size:13px}.pc-t small{font-size:11px}}
 @media (max-width:380px){.pc-t th,.pc-t td{padding:3px 0;font-size:12px}}
@@ -2250,8 +2250,9 @@ function calcOut() {
   const m = (v, h = hk) => (h ? "HKD$" : "USD$") + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), us = v => hk ? `<small>${m(v / fx, false)}</small>` : "";
   if (!(e > 0 && s > 0 && a > 0)) return `<div class="small muted">填好入場價、止蝕價和組合總值，結果會即時顯示。</div>`;
   if (e === s) return `<div class="small pc-w">入場價和止蝕價相同，計不到倉位。</div>`;
+  const slp = Math.round(Math.abs(e - s) / e * 1e4) / 100;   // 超過 5% 用紅字提醒
   const R = CALC_RISK.map(p => calcPos(e, s, a, p, fx)), row = (l, f) => `<tr><td>${l}</td>${R.map(x => `<td>${f(x)}</td>`).join("")}</tr>`;
-  return `<div class="pc-top"><span class="t2">止蝕幅度 SL %</span><b>${(Math.abs(e - s) / e * 100).toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
+  return `<div class="pc-top${slp > 5 ? " pc-hi" : ""}"><span class="t2">止蝕幅度 SL %</span><b>${slp.toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
     <table class="pc-t"><thead><tr><th>組合風險</th>${CALC_RISK.map(p => `<th>${p}%</th>`).join("")}</tr></thead><tbody>
     ${row("倉位金額", x => m(x.size) + us(x.size))}
     ${row("倉位 %", x => `${x.pos.toFixed(2)}%${x.pos > 100 ? `<small class="pc-w">超過組合總值</small>` : ""}`)}
