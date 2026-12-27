@@ -67,7 +67,6 @@ Click any trade (on the dashboard, in the journal or in the Trade Log) to open i
 - **Emotion at entry**
 - **Initial risk (points)**, if this trade's stop differed from your default
 - **Notes**
-- **Chart screenshot**: paste (Ctrl/Cmd+V), drop, or click to upload
 - **Executions**: the fills that make up the trade
 
 Everything saves as you go. Use the **‹ ›** arrows (or the arrow keys) to step through trades.
