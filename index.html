@@ -75,7 +75,6 @@ a{color:var(--accent)}
 .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g-dash{grid-template-columns:repeat(2,minmax(0,1fr))}
-.g-dash2{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
 
 /* KPI tiles */
 .kpi{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:92px}
@@ -232,7 +231,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
   .side-foot{display:none}
   .topbar{padding:12px 14px;position:static}.content{padding:6px 14px 30px}
   .g-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .g-2,.g-3,.g-dash,.g-dash2{grid-template-columns:1fr}
+  .g-2,.g-3,.g-dash{grid-template-columns:1fr}
   .day-card .day-b{grid-template-columns:1fr}.notes-grid{grid-template-columns:1fr}
   .cal{gap:3px}.cal .cell,.cal .wk{min-height:58px;padding:4px}.cal .cell .pl{font-size:11px}.cal .cell .tc,.cal .wk .small,.cal .wk .wl{display:none}.cal .wk .pl{font-size:11px}.kpi .wl-bar{width:90px}
   .stat-list{grid-template-columns:1fr}.kv{grid-template-columns:1fr 1fr}
@@ -364,9 +363,6 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 #cloud-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--side-text)}
 #cloud-out{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:7px;padding:5px 12px;cursor:pointer;white-space:nowrap}
 .yr-h{margin:18px 0 6px;font-size:14px}.yr th{text-transform:none}.yr .yr-y td{background:var(--card-2);padding-top:9px;padding-bottom:9px}.yr .yr-b td{border-top:1px solid var(--border)}@media (max-width:860px){.yr{font-size:12px;table-layout:fixed;width:100%}.yr th,.yr td{padding:7px 3px;white-space:normal!important;overflow-wrap:anywhere}.yr th{font-size:11px;letter-spacing:0;overflow-wrap:normal}.yr th:first-child{width:24%}.yr td.r{font-size:11px;letter-spacing:-.03em;overflow-wrap:normal;padding-left:1px;padding-right:1px}}#acct-card .score-big{margin-bottom:8px}#acct-card .tbl td .small{font-size:11px}.acct-notes{margin-top:12px;line-height:1.6}.acct-notes p{margin:0 0 6px}.acct-rec{margin-top:8px}.acct-rec summary{cursor:pointer;font-weight:600;padding:6px 0}#cls-card .sel{max-width:140px}
-.wk-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wk-nav b{font-size:16px}
-.wk-note{border-left:3px solid var(--accent);padding:10px 14px;background:var(--accent-soft);border-radius:8px;white-space:pre-wrap}
-.wk-refl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.wk-refl textarea{min-height:110px}
 @media (max-width:860px){
   .more-btn{display:inline-flex}
   .filters{display:grid;grid-template-columns:1fr auto;width:100%}.filters:not(.open)>#f-account,.filters:not(.open)>#f-symbol,.filters:not(.open)>#f-setup{display:none}.filters>.inp{order:2}.filters.open>#f-account,.filters.open>#f-symbol,.filters.open>#f-setup{order:3;grid-column:1/-1}
@@ -379,7 +375,6 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
   .log-act:not(.open)>.lg-x{display:none}
   .content .card-h>.seg{overflow-x:auto;flex-wrap:nowrap;max-width:100%}.content .card-h>.seg button{white-space:nowrap;flex:none}
   .side-foot{display:block;margin-top:auto;padding:0}.side-foot #store-status,.side-foot .credit,#cloud-status{display:none}#cloud-out{padding:8px 6px}
-  .wk-refl{grid-template-columns:1fr}
 }
 .content.stale{opacity:.45}#f-ok:disabled{opacity:.45;cursor:default}#f-dirty{color:var(--accent);font-weight:600}#f-dirty:empty{display:none}
 @media (max-width:860px){.filters>#f-ok,.filters>#f-dirty{order:9;grid-column:1/-1}.filters>#f-ok{justify-content:center}#net-hk{grid-column:1/-1}}
@@ -654,7 +649,7 @@ const Core = (() => {
   /* ---------- IBKR 連接資料（逐筆成交，每筆有唯一 trade_id） ---------- */
   const FUND_RX = /\bETFS?\b|\bETN\b|ISHARES|PROSHARES|MICROSECTORS|\b3X\b|^VANG(UARD)? |TRACKER FUND|INDE(X)?$|\bIDX\b/i;
   // 只有 LONG_SYMS 當長線投資；其他 ETF、ETN 和類似產品全部當主動交易。INDEX_SYMS 只用來顯示產品類型
-  const LONG_SYMS = new Set(["VOO", "VUAA", "QQQ", "TQQQ"]);
+  const LONG_SYMS = new Set(["VOO", "VUAA", "QQQ", "QQQM", "TQQQ", "SPYM"]);
   const INDEX_SYMS = new Set("VOO,QQQ,QQQM,QQQE,QQEW,TQQQ,SQQQ,SPY,SPYM,SPYL,VUAA,RSP,IWM,DIA,SMH,SOXX,SOXL,IGV,IBB,BUG,COPX,GDX,2800,7226".split(","));
   const LEV_SYMS = new Set("TQQQ,SQQQ,SOXL,7226".split(","));
   const OTHER_FUNDS = { ARKG: "主動基金", ARKK: "主動基金", DRAM: "主動基金", FNGU: "槓桿 ETN（追蹤指數的票據，不是基金）", GDXU: "槓桿 ETN（追蹤指數的票據，不是基金）", UGL: "槓桿商品基金", GLD: "商品基金", SLV: "商品基金", LYTE: "主動基金", BITX: "槓桿加密貨幣基金", ETHU: "槓桿加密貨幣基金", XRPT: "槓桿加密貨幣基金", XRPI: "加密貨幣基金", DXYZ: "封閉式基金", "07747": "槓桿單一股票產品" };
@@ -1423,7 +1418,7 @@ function saveSettingsPatch(patch) { Store.saveSettings({ ...settings(), ...patch
 
 /* ===== 中文介面：只改顯示文字，不改你的資料、標籤或匯出檔 ===== */
 const ZH = {
-  "Dashboard":"總覽","Daily Journal":"以往日誌","Trade Log":"自動覆盤","Reports":"報告","Playbook":"Setup 手冊","Progress Tracker":"紀律追蹤","Settings":"設定","Weekly Review":"每週",
+  "Dashboard":"總覽","Daily Journal":"以往日誌","Trade Log":"自動覆盤","Reports":"報告","Playbook":"Setup 手冊","Progress Tracker":"紀律追蹤","Settings":"設定",
   "Trading Journal":"交易覆盤","Add trades":"匯入新檔案","Import trades":"匯入交易",
   "Saved privately in this browser":"已儲存在這個瀏覽器","Not saved (browser storage blocked)":"沒有儲存（瀏覽器封鎖了儲存空間）","Your data never leaves this device. Export a backup from Settings.":"可在「設定」匯出備份。",
   "All time":"全部日期","Today":"今日","This week":"本週","This month":"本月","Last month":"上月","Last 30 days":"最近 30 日","Last 90 days":"最近 90 日","Year to date":"今年至今","Custom range":"自訂日期","All accounts":"全部帳戶","All symbols":"全部股票","All setups":"全部 setup","No setup tagged":"未選 setup",
@@ -1435,7 +1430,7 @@ const ZH = {
   "Set a default risk":"設定預設風險","to see R":"才可看到 R","to see R.":"才可看到 R。","Set risk for R-multiples":"填止蝕價後會顯示 R","No trades have a risk set yet.":"未有交易填了止蝕價。","No initial risk set":"未填止蝕價",
   "P&L is gross — your export has no commission column and no commission rate is set.":"現時是毛盈虧：匯出檔沒有佣金欄，亦未設定佣金。","Set your round-turn commission":"設定來回佣金","to see true net P&L.":"才可看到真正淨盈虧。",
   "Avg win/loss":"平均賺蝕比","Recovery":"回復力","Discipline":"紀律",
-  "Daily net cumulative P&L":"累計淨盈虧","Daily net cumulative P&L (R)":"累計淨盈虧（R）","Net daily P&L":"每日淨盈虧","Net daily P&L (R)":"每日淨盈虧（R）","Recent trades":"最近交易","View all":"查看全部",
+  "Daily net cumulative P&L":"累計淨盈虧","Daily net cumulative P&L (R)":"累計淨盈虧（R）","Net daily P&L":"每日淨盈虧","Net daily P&L (R)":"每日淨盈虧（R）",
   "Previous month":"上個月","Next month":"下個月","Show calendar in":"日曆顯示單位","Show money":"顯示金額","Show R-multiples":"顯示 R 倍數","Week":"週","no R":"沒有 R","Day grade (average of graded trades)":"當日評級（已評級交易的平均）","or enter it on the trade.":"，或在交易內填止蝕價。",
   "Gross wins vs gross losses":"總賺與總蝕","Intraday cumulative P&L":"當日累計盈虧",
   "Trades":"交易","All":"全部","Winners":"賺","Losers":"蝕","Needs review":"未填齊","Broke plan":"違反計劃","Import setup tags":"匯入 setup 標籤","Export CSV":"匯出 CSV","CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)":"CSV 需要 id（或 symbol + entry_time）和 setup 欄，可加 mistakes 欄（用 ; 分隔）",
@@ -1711,7 +1706,6 @@ const ICONS = {
   calc: '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01"/>',
   traders: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
   ipo: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
-  weekly: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l3 3 5-5"/>',
   dashboard: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   today: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   journal: '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h6"/>',
@@ -1725,7 +1719,7 @@ const ICONS = {
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'
 };
-const PAGES = [["dashboard", "Dashboard"], ["today", "今日日誌"], ["journal", "Daily Journal"], ["trades", "Trade Log"], ["reports", "Reports"], ["playbook", "Playbook"], ["progress", "Progress Tracker"], ["traders", "交易員動向"], ["ipo", "新股"], ["config", "Settings"]];
+const PAGES = [["today", "今日日誌"], ["dashboard", "Dashboard"], ["journal", "Daily Journal"], ["trades", "Trade Log"], ["reports", "Reports"], ["playbook", "Playbook"], ["progress", "Progress Tracker"], ["traders", "交易員動向"], ["ipo", "新股"], ["config", "Settings"]];
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
 
 function renderShell() {
@@ -1792,16 +1786,15 @@ function render() {
   try { renderInner(); } finally { App._rendering = false; }
   if (App._rerender) { App._rerender = false; setTimeout(render, 0); }
 }
-/* 舊的「每週覆盤」連結轉到「報告 > 每週」 */
-function routeOf(h) { if (h === "weekly") { App.reportTab = "weekly"; history.replaceState(null, "", "#reports"); return "reports"; } return PAGES.some(p => p[0] === h) ? h : "dashboard"; }
+function routeOf(h) { return PAGES.some(p => p[0] === h) ? h : "dashboard"; }
 function renderInner() {
   if (!Store.state.loaded) return;
   destroyCharts(); chartBase();
   renderShell();
   const c = $("#content");
   const r = App.route;
-  const title = (PAGES.find(p => p[0] === r) || PAGES[0])[1];
-  renderTopbar(title, !["config", "playbook", "ipo", "today", "traders"].includes(r) && !(r === "reports" && App.reportTab === "weekly"));
+  const title = PAGES.find(p => p[0] === r)[1];
+  renderTopbar(title, !["config", "playbook", "ipo", "today", "traders"].includes(r));
   const banner = hasSample() ? `<div class="banner"><span>You're looking at <b>sample data</b>. Import your own trades whenever you're ready.</span><span class="spacer"></span><button class="btn" onclick="removeSample()">Remove sample data</button></div>` : "";
   const jr = r === "journal" && (pubRows("act").length + pubRows("view").length > 0 || Object.values(Store.state.days).some(x => { const j = (x || {}).journal || {}; return j.review || j.events || j.traders || j.tview || j.plan || j.mood; })); /* 沒有交易，但有日誌或公開紀錄，仍要顯示 */
   if (!jr && !App.trades.length && App.allTrades && App.allTrades.length && ["dashboard", "journal", "trades", "reports", "progress"].includes(r)) {
@@ -1817,7 +1810,7 @@ function renderInner() {
 }
 /* 有交易被頁頂的篩選隱藏時，列明原因 */
 function filterNote(r) {
-  if (!["dashboard", "journal", "trades", "reports", "progress"].includes(r) || (r === "reports" && App.reportTab === "weekly")) return "";
+  if (!["dashboard", "journal", "trades", "reports", "progress"].includes(r)) return "";
   const f = App.filters, one = App.acct && App.acct !== "*", cls = f.cat || "stock", total = one ? null : App.trades.length, n = filtered().length, why = [];
   if (f.range !== "all") why.push("日期：" + ({ today: "今日", week: "本週", month: "本月", lastmonth: "上月", 30: "最近 30 日", 90: "最近 90 日", ytd: "今年至今", custom: "自訂日期" }[f.range] || f.range) + (r === "trades" ? "（按賣出日期）" : ""));
   if (one) why.push("帳戶：" + App.acct); if (f.account !== "all") why.push("帳戶：" + f.account);
@@ -1828,8 +1821,7 @@ function filterNote(r) {
 }
 
 /* ---------- Dashboard ---------- */
-const UNIT_DEFAULTS = { recent: "R" };
-function unitPref(key) { App.units = App.units || {}; if (!App.units[key]) { const d = UNIT_DEFAULTS[key] || "$"; try { App.units[key] = localStorage.getItem("tj.u." + key) || d; } catch { App.units[key] = d; } } return App.units[key]; }
+function unitPref(key) { App.units = App.units || {}; if (!App.units[key]) { const d = "$"; try { App.units[key] = localStorage.getItem("tj.u." + key) || d; } catch { App.units[key] = d; } } return App.units[key]; }
 function unitToggle(key) { const u = unitPref(key); return `<span class="seg mini" role="group" aria-label="Show in"><button data-ukey="${key}" data-uval="$" class="${u === "$" ? "on" : ""}" title="Money">${esc(curLabel())}</button><button data-ukey="${key}" data-uval="R" class="${u === "R" ? "on" : ""}" title="R-multiples">R</button></span>`; }
 function rNote(trades, useR) { if (!useR) return ""; const closed = trades.filter(t => !t.open), miss = closed.filter(t => t.r === null || t.r === undefined).length;
   if (!closed.length || !miss) return ""; return `<div class="small muted" style="margin-top:6px">${miss === closed.length ? `No trades have a risk set yet. <a href="#config">Set a default risk</a> to see R.` : `${miss} trade${miss === 1 ? "" : "s"} without risk left out.`}</div>`; }
@@ -1852,7 +1844,7 @@ function netTile(s, badge) {
 }
 
 function pageDashboard(c, banner) {
-  const cumR = unitPref("cum") === "R", dayR = unitPref("daily") === "R", recentR = unitPref("recent") === "R";
+  const cumR = unitPref("cum") === "R", dayR = unitPref("daily") === "R";
   const trades = filtered(), s = Core.stats(trades), st = settings();
   const noComm = !App.trades.some(t => t.commImported !== null && t.commImported !== undefined) && !(+st.defaultRT > 0) && !Object.values(st.instruments).some(i => +i.rt > 0);
   c.innerHTML = banner + (noComm ? `<div class="banner">匯入的檔案沒有佣金欄，盈虧未扣佣金。</div>` : "") + `
@@ -1869,15 +1861,12 @@ function pageDashboard(c, banner) {
     <div class="card"><div class="card-h"><h3>Daily net cumulative P&L${cumR ? " (R)" : ""}</h3>${unitToggle("cum")}</div><div class="card-b"><div class="chart-box"><canvas id="ch-cum"></canvas></div>${rNote(trades, cumR)}</div></div>
     <div class="card"><div class="card-h"><h3>Net daily P&L${dayR ? " (R)" : ""}</h3>${unitToggle("daily")}</div><div class="card-b"><div class="chart-box"><canvas id="ch-daily"></canvas></div>${rNote(trades, dayR)}</div></div>
   </div>
-  <div class="grid g-dash2">
-    <div class="card"><div class="card-h"><h3>Recent trades</h3><div class="row" style="gap:10px">${unitToggle("recent")}<a href="#trades" class="small">View all</a></div></div><div class="card-b tbl-wrap">${tradeTable(trades.slice().reverse().slice(0, 10), ["date", "symbol", "side", recentR ? "netR" : "net"])}${rNote(trades.slice().reverse().slice(0, 10), recentR)}</div></div>
-    <div class="card"><div class="card-h">${calendarHead(trades)}</div><div class="card-b">${calendar(trades)}</div></div>
-  </div>`;
+  <div class="card"><div class="card-h">${calendarHead(trades)}</div><div class="card-b">${calendar(trades)}</div></div>`;
   cumulativeChart("ch-cum", trades, true, cumR);
   const days = {}; trades.filter(t => !t.open && (!dayR || (t.r !== null && t.r !== undefined))).forEach(t => days[t.date] = (days[t.date] || 0) + (dayR ? t.r : t.net));
   const dk = Object.keys(days).sort();
   barsChart("ch-daily", dk.map(fmtDateShort), dk.map(d => +days[d].toFixed(2)), dayR ? "Net R" : "Net P&L", dayR ? fmtRv : fmt$);
-  bindTradeRows(c); bindCalendar(c);
+  bindCalendar(c);
 }
 
 function calUnit() { if (!App.calUnit) { try { App.calUnit = localStorage.getItem("tj.calUnit") || "$"; } catch { App.calUnit = "$"; } } return App.calUnit; }
@@ -1933,7 +1922,7 @@ function bindCalendar(c) {
     render();
   });
   $$("[data-unit]", c).forEach(b => b.onclick = () => { App.calUnit = b.dataset.unit; try { localStorage.setItem("tj.calUnit", App.calUnit); } catch {} render(); });
-  $$("[data-day]", c).forEach(el => el.onclick = () => { App.journalFocus = el.dataset.day; location.hash = "journal"; });
+  $$("[data-day]", c).forEach(el => el.onclick = () => { App.journalFocus = el.dataset.day; App.autoR = null; location.hash = "journal"; });
 }
 
 /* ---------- Trade table ---------- */
@@ -1952,7 +1941,6 @@ const COLS = {
   net: ["Net P&L", t => t.open ? (t.exitQty > 0 ? `<span class="muted small">已實現 ${fmt$(realizedOf(t))}</span>` : '<span class="muted">open</span>') : `<b class="${plClass(t.net)}">${fmt$(t.net)}</b>`, "net", "r"],
   dateX: ["Date", t => { const x = t.exitQty > 0 && t.exitTime ? t.exitTime.slice(0, 10) : ""; return fmtDateShort(t.date) + (x && x !== t.date ? `<div class="small muted">${t.dir > 0 ? "賣" : "平"} ${fmtDateShort(x)}</div>` : ""); }, "date"],
   netHK: ["淨盈虧", t => t.open ? (t.exitQty > 0 ? `<span class="muted small">已實現 ${fmtHK(t.hk)}</span>` : '<span class="muted">open</span>') : `<b class="${plClass(t.hk)}">${fmtHK(t.hk)}</b>${t.hkPart ? '<div class="small muted">只計所選日期賣出部分</div>' : ""}`, "hk", "r"],
-  netR: ["Net R", t => t.open ? '<span class="muted">open</span>' : t.r === null || t.r === undefined ? '<span class="muted" title="No initial risk set">—</span>' : `<b class="${plClass(t.r)}">${fmtR(t.r)}</b>`, "r", "r"],
   dur: ["Duration", t => t.cross ? "—" : fmtDur(t.duration), "duration", "r"],
   setup: ["Setup", t => t.ann.setup ? `<span class="chip">${esc(setupName(t.ann.setup))}</span>` : '<span class="muted">—</span>', null],
   mistakes: ["Mistakes", t => (t.ann.mistakes || []).map(m => `<span class="chip m">${esc(m)}</span>`).join("") || '<span class="muted">—</span>', null],
@@ -2453,7 +2441,7 @@ function clsCard() {
   const list = Object.entries(by).filter(([s, ts]) => ts[0].cls !== "stock" || man[s] || App.acctFills.some(f => f.s === s && Core.isFund(f))).sort((a, b) => ord[a[1][0].cls] - ord[b[1][0].cls] || (a[0] < b[0] ? -1 : 1));
   if (!list.length) return "";
   return `<div class="card" id="cls-card"><div class="card-h"><h3>基金分類</h3><span class="small muted">改了會即時重新計算</span></div><div class="card-b"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>代碼</th><th>類型</th><th class="r">交易</th><th class="r">已實現</th><th>分類</th></tr></thead><tbody>${list.map(([s, ts]) => { const v = ts.reduce((a, t) => a + realizedOf(t), 0); return `<tr><td><b>${esc(s)}</b></td><td>${esc(Core.fundKind(s) || (ts[0].cls === "stock" ? "股票" : "未能識別"))}${man[s] ? ' <span class="st-tag st-partial">手動</span>' : ""}</td><td class="r">${ts.length}</td><td class="r ${plClass(v)}">${fmt$(v)}</td><td>${clsSelect(s, ts[0].cls)}</td></tr>`; }).join("")}</tbody></table></div>
-    <div class="small muted" style="margin-top:8px">只有 VOO、VUAA、QQQ 和 TQQQ 預設為長線投資，其他 ETF 和類似產品全部當主動交易。其他股票可以打開該筆交易，在最底更改分類。</div></div></div>`;
+    <div class="small muted" style="margin-top:8px">只有 VOO、VUAA、QQQ、QQQM、TQQQ 和 SPYM 預設為長線投資，其他 ETF 和類似產品全部當主動交易。其他股票可以打開該筆交易，在最底更改分類。</div></div></div>`;
 }
 
 /* ---------- Trade log ---------- */
@@ -2638,45 +2626,6 @@ function pageIpo(c, banner) {
   }
 }
 
-/* ---------- 報告 > 每週 ---------- */
-const addD = (d, n) => { const x = parseD(d); x.setDate(x.getDate() + n); return isoD(x); };
-const weekOf = d => addD(d, -((parseD(d).getDay() + 6) % 7));
-function pageWeekly(c, banner) {
-  const dates = App.trades.map(t => t.date).sort(), first = weekOf(dates[0]), last = weekOf(dates[dates.length - 1]), now = weekOf(isoD(new Date())), maxW = now > last ? now : last;
-  const w = App.week = App.week && App.week >= first && App.week <= maxW ? App.week : last, end = addD(w, 6), prevW = addD(w, -7);
-  const inW = k => App.trades.filter(t => weekOf(t.date) === k), ts = inW(w), closed = ts.filter(t => !t.open), s = Core.stats(ts), p = Core.stats(inW(prevW));
-  // 未複核的交易，暫時用自動建議
-  const pend = ts.filter(t => AutoReview.pending(t)), isP = new Set(pend.map(t => t.id));
-  const suOf = t => t.ann.setup || (isP.has(t.id) ? t.ann.auto.setup : null) || "", miOf = t => [...new Set([...(t.ann.mistakes || []), ...(isP.has(t.id) ? (t.ann.auto.mistakes || []).filter(m => !(m.id === "offplan" && t.ann.setup)).map(m => m.label) : [])])];
-  const nameOf = id => id ? setupName(id) || (ONENOTE_SETUPS.find(x => x.id === id) || { name: id }).name : "沒有 setup";
-  const group = fn => { const g = {}; closed.forEach(t => fn(t).forEach(k => (g[k] = g[k] || []).push(t))); return Object.entries(g).map(([k, x]) => ({ k, s: Core.stats(x) })); };
-  const bySetup = group(t => [suOf(t)]).sort((a, b) => b.s.net - a.s.net), byMis = group(miOf).sort((a, b) => a.s.net - b.s.net);
-  const sorted = closed.slice().sort((a, b) => b.net - a.net), best = sorted.filter(t => t.net > 0).slice(0, 3), worst = sorted.filter(t => t.net < 0).reverse().slice(0, 3);
-  const diff = (a, b, f) => !p.count || a === null || b === null || !isFinite(a) || !isFinite(b) ? "上週沒有可比較的數字" : `上週 ${f(b)}`;
-  const kpi = (l, v, sub, cls = "") => `<div class="card kpi"><div><div class="lbl">${l}</div><div class="val ${cls}">${v}</div><div class="sub">${sub}</div></div></div>`;
-  const note = k => Store.state.notes["week-" + k] || {}, n = note(w), pn = note(prevW);
-  const tbl = (head, rows) => `<table class="tbl"><thead><tr><th>${head}</th><th class="r">筆數</th><th class="r">勝率</th><th class="r">淨盈虧</th><th class="r">平均 R</th></tr></thead><tbody>${rows.map(([l, x]) => `<tr><td style="white-space:normal">${esc(zhT(l))}</td><td class="r">${x.count}</td><td class="r">${fmtPct(x.winRate)}</td><td class="r"><b class="${plClass(x.net)}">${fmt$(x.net)}</b></td><td class="r">${fmtR(x.avgR)}</td></tr>`).join("")}</tbody></table>`;
-  const card = (h, b, x = "") => `<div class="card"><div class="card-h"><h3>${h}</h3>${x}</div><div class="card-b tbl-wrap">${b}</div></div>`, none = x => `<div class="muted" style="padding:10px 0">${x}</div>`;
-  const noR = s.count - s.rCount, open = ts.length - closed.length;
-  c.innerHTML = banner + `<div class="wk-nav"><button class="icon-btn" id="wk-p" aria-label="上一週" ${w <= first ? "disabled" : ""}>‹</button><b>${fmtDateShort(w)} – ${fmtDateShort(end)}</b><button class="icon-btn" id="wk-n" aria-label="下一週" ${w >= maxW ? "disabled" : ""}>›</button>${w !== last ? `<button class="btn small" id="wk-l">最近有交易的一週</button>` : ""}<span class="spacer"></span><span class="small muted">按入場日期計，週一至週日</span></div>
-    ${pn.next ? `<div><div class="small muted" style="margin-bottom:6px">上週寫下的「下週重點」</div><div class="wk-note" data-raw>${esc(pn.next)}</div></div>` : ""}
-    ${pend.length ? `<div class="banner"><span>這週有 ${pend.length} 筆未複核，下面的 setup 和錯誤暫時用自動建議。</span><span class="spacer"></span><button class="btn small" id="wk-rv">複核這週（${pend.length}）</button></div>` : ""}
-    ${closed.length ? `<div class="grid g-kpi">${kpi("淨盈虧", fmt$(s.net), diff(s.net, p.net, fmt$), plClass(s.net))}${kpi("交易", s.count, (p.count ? `上週 ${p.count}` : "上週沒有交易") + (open ? `，另有 ${open} 筆未平倉` : ""))}${kpi("勝率", fmtPct(s.winRate), diff(s.winRate, p.winRate, fmtPct))}${kpi("獲利因子", fmtNum(s.pf), diff(s.pf, p.pf, fmtNum))}${kpi("平均 R", fmtR(s.avgR), noR ? `${noR} 筆未填止蝕價，未計入` : diff(s.avgR, p.avgR, fmtR), plClass(s.avgR))}</div>
-    <div class="grid g-2">${card("每日淨盈虧", `<div class="chart-box sm"><canvas id="wk-day"></canvas></div>`)}${card("最近 8 週淨盈虧", `<div class="chart-box sm"><canvas id="wk-tr"></canvas></div>`)}
-      ${card("各 setup 表現", tbl("Setup", bySetup.map(x => [nameOf(x.k), x.s])))}
-      ${card("錯誤", byMis.length ? tbl("錯誤", byMis.map(x => [x.k, x.s])) + `<div class="small muted" style="margin-top:8px">一筆交易可以有多個錯誤，所以各行不能相加。</div>` : none("這週沒有標記錯誤"))}
-      ${card("最好的交易", best.length ? tradeTable(best, ["date", "symbol", "side", "r", "net"]) : none("這週沒有賺錢的交易"))}${card("最差的交易", worst.length ? tradeTable(worst, ["date", "symbol", "side", "r", "net"]) : none("這週沒有蝕錢的交易"))}</div>`
-      : `<div class="card empty"><h2>這週沒有已平倉的交易</h2><p>${open ? `有 ${open} 筆未平倉。` : "可以按左箭嘴查看之前的週。"}</p></div>`}
-    ${card("我的總結", `<div class="wk-refl">${[["good", "做得好"], ["fix", "要改善"], ["next", "下週重點"]].map(([k, l]) => `<label class="f">${l}<textarea data-wk="${k}">${esc(n[k] || "")}</textarea></label>`).join("")}</div>`, `<span class="small muted">自動儲存</span>`)}`;
-  const go = d => { App.week = d; render(); }, on = (id, f) => { const el = $(id, c); if (el) el.onclick = f; };
-  on("#wk-p", () => go(prevW)); on("#wk-n", () => go(addD(w, 7))); on("#wk-l", () => go(last)); on("#wk-rv", () => AutoReview.startReview(pend));
-  $$("[data-wk]", c).forEach(x => x.oninput = () => { const v = { ...note(w), [x.dataset.wk]: x.value }; Store.state.notes["week-" + w] = v; clearTimeout(noteTimers["week-" + w]); noteTimers["week-" + w] = setTimeout(() => Store.saveNote("week-" + w, Store.state.notes["week-" + w]), 600); });
-  bindTradeRows(c, closed.map(t => t.id));
-  const sum = xs => +xs.filter(t => !t.open).reduce((a, t) => a + t.net, 0).toFixed(2), days = [0, 1, 2, 3, 4, 5, 6].map(i => addD(w, i)).filter((d, i) => i < 5 || ts.some(t => t.date === d)), wks = [7, 6, 5, 4, 3, 2, 1, 0].map(i => addD(w, -7 * i));
-  barsChart("wk-day", days.map(d => DOW[parseD(d).getDay()] + " " + d.slice(5).replace("-", "/")), days.map(d => sum(ts.filter(t => t.date === d))));
-  barsChart("wk-tr", wks.map(d => d.slice(5).replace("-", "/")), wks.map(d => sum(inW(d))));
-}
-
 /* ---------- Reports ---------- */
 function groupBy(trades, keyFn, order) {
   const g = {};
@@ -2698,11 +2647,10 @@ function groupCard(title, rows, labelFn = k => k, headExtra = "", wide = false) 
 function timeBucket() { if (!App.timeBucket) { let v = 30; try { v = +localStorage.getItem("tj.timeBucket") || 30; } catch {} App.timeBucket = [15, 30, 60].includes(v) ? v : 30; } return App.timeBucket; }
 function pageReports(c, banner) {
   const trades = filtered(), s = Core.stats(trades), tab = App.reportTab;
-  const tabs = [["weekly", "Weekly Review"], ["overview", "Overview"], ["setups", "Setups"], ["mistakes", "Mistakes"], ["time", "Day & time"], ["duration", "Duration"], ["side", "Long vs short"], ["symbols", "Symbols"], ["rmult", "R-multiples"], ["emotion", "Emotions"]];
+  const tabs = [["overview", "Overview"], ["setups", "Setups"], ["mistakes", "Mistakes"], ["time", "Day & time"], ["duration", "Duration"], ["side", "Long vs short"], ["symbols", "Symbols"], ["rmult", "R-multiples"], ["emotion", "Emotions"]];
   let body = "", draws = [];
   repId = 0;
-  if (tab === "weekly") { body = `<div id="wk" style="display:flex;flex-direction:column;gap:18px"></div>`; draws.push(() => pageWeekly($("#wk", c), "")); }
-  else if (tab === "overview") {
+  if (tab === "overview") {
     const L = [["Net P&L", fmt$(s.net)], ["Gross P&L", fmt$(s.gross)], ["Commissions", fmt$(s.commission)], ["Total trades", s.count], ["Winning trades", s.wins], ["Losing trades", s.losses], ["Breakeven trades", s.be],
       ["Win %", fmtPct(s.winRate)], ["Average winning trade", fmt$(s.avgWin)], ["Average losing trade", fmt$(s.avgLoss)], ["Avg win / avg loss", fmtNum(s.wlRatio)], ["Profit factor", fmtNum(s.pf)], ["Expectancy per trade", fmt$(s.expectancy)],
       ["Average R-multiple", fmtR(s.avgR)], ["Largest win", fmt$(s.largestWin)], ["Largest loss", fmt$(s.largestLoss)], ["Max consecutive wins", s.maxConsW], ["Max consecutive losses", s.maxConsL],
@@ -3510,15 +3458,18 @@ async function pickImages(multiple, fallbackInput, onFiles) {
 }
 
 /* ---------- Boot ---------- */
+/* 未自行揀日期前：總覽預設今年至今，其他頁預設本月；揀過之後，各頁沿用所揀日期 */
+const RANGE_HOME = "ytd", RANGE_PAGE = "month";
+function autoRange() { const f = App.filters; if (App.autoR && f.range === App.autoR) f.range = App.autoR = App.route === "dashboard" ? RANGE_HOME : RANGE_PAGE; else App.autoR = null; }
 function route() {
   const h = (location.hash || "").replace("#", "");
-  App.route = routeOf(h);
+  App.route = routeOf(h); autoRange();
   render(); window.scrollTo(0, 0);
 }
 function boot() {
   try { const f = JSON.parse(localStorage.getItem("tj.filters") || "null"); if (f) Object.assign(App.filters, f); } catch {}
-  App.filters.range = "month"; App.filters.from = ""; App.filters.to = ""; // every visit starts on this month
-  try { const rt = localStorage.getItem("tj.reportTab"); if (rt) App.reportTab = rt; } catch {}
+  App.filters.range = App.autoR = RANGE_PAGE; App.filters.from = ""; App.filters.to = ""; // 每次打開網站都回到預設日期
+  try { const rt = localStorage.getItem("tj.reportTab"); if (rt && rt !== "weekly") App.reportTab = rt; } catch {}
   try { App.galSort = localStorage.getItem("tj.galSort") || "new"; } catch {}
   window.addEventListener("hashchange", route);
   $("#scrim").onclick = () => { closeModal(); closeDrawer(); };
@@ -3527,7 +3478,7 @@ function boot() {
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-kpi-unit]"); if (!b) return; App.kpiUnit = b.dataset.kpiUnit; try { localStorage.setItem("tj.kpiUnit", App.kpiUnit); } catch {} render(); });
   document.addEventListener("paste", e => App._pasteHandler && App._pasteHandler(e));
   document.addEventListener("focusout", () => { if (App.fillsDirty) { App.fillsDirty = false; setTimeout(() => { if (document.activeElement && document.activeElement.matches("textarea[data-j],.ev-box input,.ev-box select")) { App.fillsDirty = true; return; } recompute(); }, 0); } });
-  const h = (location.hash || "").replace("#", ""); App.route = routeOf(h);
+  const h = (location.hash || "").replace("#", ""); App.route = routeOf(h); autoRange();
   Store.init(kind => {
     $("#loading") && $("#loading").remove();
     if (kind === "notes") return;
@@ -4311,7 +4262,7 @@ function analyzeSources(sources, manualBySource = {}) {
 const AutoReview = window.AutoReview = (() => {
   const VERSION = 2;
   const LS = { key: "tj.auto.tdkey", cfg: "tj.auto.cfg" };
-  const DEF_CFG = { account: 20000, rPct: .3, maxPosPct: 20, maxRiskPct: 1, maxPerDay: 5, revengeMin: 30, maxOpen: 10, lossStop: 7, skip: "VOO,VUAA,QQQ,TQQQ", autoRules: true };
+  const DEF_CFG = { account: 20000, rPct: .3, maxPosPct: 20, maxRiskPct: 1, maxPerDay: 5, revengeMin: 30, maxOpen: 10, lossStop: 7, skip: "VOO,VUAA,QQQ,QQQM,TQQQ,SPYM", autoRules: true };
   // 自動錯誤 → 網站錯誤標籤（新標籤會在接受時自動加入 Settings）
   const MISTAKES = {
     offplan: "Off-plan setup", chased: "Chased entry", against: "Traded against trend", heldloser: "Held loser too long",
@@ -4320,8 +4271,8 @@ const AutoReview = window.AutoReview = (() => {
   };
   const getKey = () => { try { return localStorage.getItem(LS.key) || ""; } catch { return ""; } };
   const setKey = k => { try { k ? localStorage.setItem(LS.key, k.trim()) : localStorage.removeItem(LS.key); } catch {} };
-  const OLD_SKIP = "VOO,QQQ,TQQQ,SPYM,SPYL,QQQM,VUAA";   // 舊預設，沒有改過的話自動換成新清單
-  const cfg = () => { try { const c = { ...DEF_CFG, ...JSON.parse(localStorage.getItem(LS.cfg) || "{}"), ...(settings().autoCfg || {}) }; if (c.skip === OLD_SKIP) c.skip = DEF_CFG.skip; return c; } catch { return { ...DEF_CFG }; } };
+  const OLD_SKIP = ["VOO,QQQ,TQQQ,SPYM,SPYL,QQQM,VUAA", "VOO,VUAA,QQQ,TQQQ"];   // 舊預設，沒有改過的話自動換成新清單
+  const cfg = () => { try { const c = { ...DEF_CFG, ...JSON.parse(localStorage.getItem(LS.cfg) || "{}"), ...(settings().autoCfg || {}) }; if (OLD_SKIP.includes(c.skip)) c.skip = DEF_CFG.skip; return c; } catch { return { ...DEF_CFG }; } };
   const setCfg = p => saveSettingsPatch({ autoCfg: { ...cfg(), ...p } });
   const skipSet = () => new Set(String(cfg().skip || "").toUpperCase().split(/[\s,]+/).filter(Boolean));
 
