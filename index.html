@@ -258,7 +258,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .seg.mini button{padding:2px 8px;font-size:11.5px;border-radius:5px}
 .kpi .lbl .spacer{flex:1}
 .seg.mini{flex-wrap:nowrap;flex:none}
-@media (max-width:860px){.kpi>div+div:not(.wl-bar),.kpi>svg{display:none}.kpi .lbl{flex-wrap:wrap}}
+.kpi-n{display:none}@media (max-width:860px){.kpi>div+div:not(.wl-bar),.kpi>svg{display:none}.kpi .kpi-n{display:block}.kpi .lbl{flex-wrap:wrap}}
 /* Folders */
 .gal-drop{padding:18px}
 .gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
@@ -1851,9 +1851,9 @@ function overviewParts(trades, s) {
   const html = (noComm ? `<div class="banner">匯入的檔案沒有佣金欄，盈虧未扣佣金。</div>` : "") + `
   <div class="grid g-kpi">
     ${netTile(s, true)}
-    <div class="card kpi"><div><div class="lbl">Trade win %</div><div class="val">${fmtPct(s.winRate)}</div><div class="sub">Expectancy ${fmt$(s.expectancy)}</div></div><div>${gauge(s.wins, s.be, s.losses)}</div></div>
+    <div class="card kpi"><div><div class="lbl">Trade win %</div><div class="val">${fmtPct(s.winRate)}</div><div class="sub">Expectancy ${fmt$(s.expectancy)}</div><div class="sub kpi-n">賺 ${s.wins}・和 ${s.be}・蝕 ${s.losses}</div></div><div>${gauge(s.wins, s.be, s.losses)}</div></div>
     <div class="card kpi"><div><div class="lbl">Profit factor</div><div class="val">${fmtNum(s.pf)}</div><div class="sub">${s.avgR !== null ? "Avg " + fmtR(s.avgR) : "Set risk for R-multiples"}</div></div>${ring(s.sumWin, Math.abs(s.sumLoss))}</div>
-    <div class="card kpi"><div><div class="lbl">Day win %</div><div class="val">${fmtPct(s.dayWinRate)}</div><div class="sub">${s.days} trading days</div></div><div>${gauge(s.winDays, s.days - s.winDays - s.lossDays, s.lossDays)}</div></div>
+    <div class="card kpi"><div><div class="lbl">Day win %</div><div class="val">${fmtPct(s.dayWinRate)}</div><div class="sub">${s.days} trading days</div><div class="sub kpi-n">賺 ${s.winDays}・和 ${s.days - s.winDays - s.lossDays}・蝕 ${s.lossDays}</div></div><div>${gauge(s.winDays, s.days - s.winDays - s.lossDays, s.lossDays)}</div></div>
     <div class="card kpi"><div><div class="lbl">Avg win / avg loss</div><div class="val">${fmtNum(s.wlRatio)}</div></div>
       <div class="wl-bar"><div class="bar"><span style="flex:${s.avgWin || 0.0001}"></span><span style="flex:${Math.abs(s.avgLoss) || 0.0001}"></span></div><div class="nums"><span class="win">${fmt$k(s.avgWin)}</span><span class="loss">${fmt$k(s.avgLoss)}</span></div></div></div>
   </div>
@@ -2654,22 +2654,18 @@ function pageReports(c, banner) {
   let body = "", draws = [];
   repId = 0;
   if (tab === "overview") {
-    const L = [["Net P&L", fmt$(s.net)], ["Gross P&L", fmt$(s.gross)], ["Commissions", fmt$(s.commission)], ["Total trades", s.count], ["Winning trades", s.wins], ["Losing trades", s.losses], ["Breakeven trades", s.be],
-      ["Win %", fmtPct(s.winRate)], ["Average winning trade", fmt$(s.avgWin)], ["Average losing trade", fmt$(s.avgLoss)], ["Avg win / avg loss", fmtNum(s.wlRatio)], ["Profit factor", fmtNum(s.pf)], ["Expectancy per trade", fmt$(s.expectancy)],
-      ["Average R-multiple", fmtR(s.avgR)], ["Largest win", fmt$(s.largestWin)], ["Largest loss", fmt$(s.largestLoss)], ["Max consecutive wins", s.maxConsW], ["Max consecutive losses", s.maxConsL],
+    /* 頂部數字框已有的數字（淨／毛盈虧、費用、筆數、勝率、期望值、R、日勝率、賺蝕比）不在這裏重複 */
+    const L = [["Largest win", fmt$(s.largestWin)], ["Largest loss", fmt$(s.largestLoss)], ["Max consecutive wins", s.maxConsW], ["Max consecutive losses", s.maxConsL],
       ["Max drawdown", fmt$(s.maxDD)], ["Recovery factor", fmtNum(s.recovery)], ["Avg hold — winners", fmtDur(s.avgHoldWin)], ["Avg hold — losers", fmtDur(s.avgHoldLoss)],
-      ["Trading days", s.days], ["Winning days", s.winDays], ["Losing days", s.lossDays], ["Day win %", fmtPct(s.dayWinRate)], ["Average daily P&L", fmt$(s.avgDay)], ["Best day", fmt$(s.bestDay)], ["Worst day", fmt$(s.worstDay)],
+      ["Average daily P&L", fmt$(s.avgDay)], ["Best day", fmt$(s.bestDay)], ["Worst day", fmt$(s.worstDay)],
       ["Contracts traded", s.contracts], ["Longs / shorts", s.longs + " / " + s.shorts], ["Followed plan", s.discipline === null ? "—" : fmtPct(s.discipline)]];
     const ov = overviewParts(trades, s); draws.push(() => ov.draw(c));
     body = ov.html + `<div class="grid g-2"><div class="card"><div class="card-h"><h3>Statistics</h3></div><div class="card-b"><div class="stat-list">${L.map(([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`).join("")}</div></div></div>
-      <div style="display:flex;flex-direction:column;gap:18px"><div class="card"><div class="card-h"><h3>Cumulative P&L by trade</h3></div><div class="card-b"><div class="chart-box"><canvas id="rep-cum"></canvas></div></div></div>
-      <div class="card"><div class="card-h"><h3>Drawdown</h3></div><div class="card-b"><div class="chart-box sm"><canvas id="rep-dd"></canvas></div></div></div></div></div>`;
+      <div class="card"><div class="card-h"><h3>Drawdown</h3></div><div class="card-b"><div class="chart-box"><canvas id="rep-dd"></canvas></div></div></div></div>`;
     draws.push(() => {
-      const closed = trades.filter(t => !t.open); let eq = 0, pk = 0; const lab = [], cum = [], dd = [];
-      closed.forEach((t, i) => { eq += t.net; pk = Math.max(pk, eq); lab.push("#" + (i + 1) + " " + fmtDateShort(t.date)); cum.push(+eq.toFixed(2)); dd.push(+(eq - pk).toFixed(2)); });
-      const g = cssVar("--win-strong"), r = cssVar("--loss-strong");
-      mkChart("rep-cum", { type: "line", data: { labels: lab, datasets: [{ data: cum, borderWidth: 2, pointRadius: 0, tension: .2, segment: { borderColor: c => c.p1.parsed.y >= 0 ? g : r }, borderColor: g, fill: { target: "origin", above: g + "22", below: r + "22" } }] },
-        options: { interaction: { mode: "index", intersect: false }, scales: { y: moneyAxis, x: { ...catAxis, ticks: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => " 累計：" + fmt$(c.parsed.y) } } } } });
+      const closed = trades.filter(t => !t.open); let eq = 0, pk = 0; const lab = [], dd = [];
+      closed.forEach((t, i) => { eq += t.net; pk = Math.max(pk, eq); lab.push("#" + (i + 1) + " " + fmtDateShort(t.date)); dd.push(+(eq - pk).toFixed(2)); });
+      const r = cssVar("--loss-strong");
       mkChart("rep-dd", { type: "line", data: { labels: lab, datasets: [{ data: dd, borderWidth: 2, pointRadius: 0, borderColor: r, fill: { target: "origin", below: r + "22" } }] },
         options: { interaction: { mode: "index", intersect: false }, scales: { y: moneyAxis, x: { ...catAxis, ticks: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => " 回撤：" + fmt$(c.parsed.y) } } } } });
     });
