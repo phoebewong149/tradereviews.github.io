@@ -188,8 +188,8 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .yn button{border:1px solid var(--border);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
 .yn button.on.y{background:var(--win-bg);color:var(--win);border-color:var(--win)}
 .yn button.on.n{background:var(--loss-bg);color:var(--loss);border-color:var(--loss)}
-.shot{border:1px dashed var(--border);border-radius:10px;min-height:120px;display:grid;place-items:center;color:var(--muted);text-align:center;padding:10px;cursor:pointer;background:var(--card-2)}
-.shot img{max-width:100%;border-radius:8px;display:block}
+#tr-shot[hidden]{display:none}
+#tr-shot img{max-width:100%;border-radius:8px;display:block}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .spacer{flex:1}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#14142b;color:#fff;padding:10px 16px;border-radius:10px;z-index:90;font-weight:500;display:none;max-width:90vw}
@@ -3137,7 +3137,7 @@ function openTrade(id, list) {
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Mistakes</span><div>${st.mistakes.map(m => `<span class="chip sel-chip m ${(a.mistakes || []).includes(m) ? "on" : ""}" data-mis="${esc(m)}">${esc(m)}</span>`).join("")}</div></div>
     <div class="row"><label class="f" style="flex:1">Emotion at entry<select class="sel" id="tr-emo"><option value="">—</option>${st.emotions.map(e => `<option value="${esc(e)}" ${a.emotion === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></label></div>
     <label class="f">Notes<textarea id="tr-notes" placeholder="Why did I take it? What did I see on the chart? What would I do differently?">${esc(a.notes || "")}</textarea></label>
-    <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Chart screenshot</span><div class="shot" id="tr-shot" tabindex="0">Loading…</div><input type="file" id="tr-shot-file" accept="image/*" hidden></div>
+    <div class="f" id="tr-shot" hidden></div>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Executions</span><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Side</th><th class="r">Qty</th><th class="r">Price</th><th>Order #</th></tr></thead><tbody>
       ${t.fills.map(f => `<tr><td style="white-space:nowrap">${f.t.slice(5, 10)} ${timeOf(f.t)} <span class="small muted">${timeTag(f.t, t.cur)}</span></td><td>${f.side === "B" ? "Buy" : "Sell"}</td><td class="r">${f.q}</td><td class="r">${fmtNum(f.p)}</td><td class="muted">${esc(f.o)}</td></tr>`).join("")}</tbody></table></div></div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><span class="small" style="font-weight:600;color:var(--text-2)">統計分類</span>${clsSelect(t.symbol, t.cls)}<span class="small muted">會套用到 ${esc(t.symbol)} 的全部交易</span></div>
@@ -3165,16 +3165,12 @@ function openTrade(id, list) {
     for (const d of dates) { const doc = JSON.parse(JSON.stringify(dayDoc(d))); doc.fills = (doc.fills || []).filter(f => !keys.has(f.k)); if (doc.ann) delete doc.ann[t.id]; Store.saveDay(d, doc); }
     Store.saveShot(t.id, null); closeDrawer(); recompute(); UI.toast("Trade deleted");
   };
-  // screenshot
-  const box = $("#tr-shot");
-  const showShot = img => { box.innerHTML = img ? `<div style="width:100%"><img src="${img}" alt="Trade chart screenshot"><div class="row" style="margin-top:6px"><span class="small muted">Click to replace</span><span class="spacer"></span><button class="btn ghost small" id="shot-rm">Remove</button></div></div>` : "Paste (Ctrl/Cmd+V), drop, or click to upload a chart screenshot";
-    const rm = $("#shot-rm"); if (rm) rm.onclick = ev => { ev.stopPropagation(); Store.saveShot(t.id, null); showShot(null); }; };
-  Store.getShot(t.id).then(img => { if (App.drawerTrade === t.id) showShot(img); });
-  const handle = async file => { if (!file || !file.type.startsWith("image/")) return; box.textContent = "Saving…"; const img = await compressImage(file); Store.saveShot(t.id, img); showShot(img); };
-  box.onclick = () => pickImages(false, $("#tr-shot-file"), files => handle(files[0]));
-  $("#tr-shot-file").onchange = e => handle(e.target.files[0]);
-  box.ondragover = e => { e.preventDefault(); }; box.ondrop = e => { e.preventDefault(); handle(e.dataTransfer.files[0]); };
-  App._pasteHandler = e => { if (!App.drawerTrade) return; const it = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/")); if (it) { e.preventDefault(); handle(it.getAsFile()); } };
+  // 圖表截圖功能已移除；以前上載過的圖片仍可查看和移除
+  Store.getShot(t.id).then(img => {
+    const box = $("#tr-shot"); if (!img || !box || App.drawerTrade !== t.id) return;
+    box.innerHTML = `<span class="small" style="font-weight:600;color:var(--text-2)">之前上載的圖表截圖</span><img src="${img}" alt="Trade chart screenshot"><div><button class="btn ghost small" id="shot-rm">Remove</button></div>`; box.hidden = false;
+    $("#shot-rm").onclick = () => { Store.saveShot(t.id, null); box.hidden = true; box.innerHTML = ""; };
+  });
 }
 let softTimer;
 function recomputeSoft() { clearTimeout(softTimer); softTimer = setTimeout(() => { const s = settings(); deriveTrades(s); render(); }, 50); }
