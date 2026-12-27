@@ -119,7 +119,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeri
 .tbl th.sort{cursor:pointer}
 .tbl th.sort:hover{color:var(--text)}
 .tbl td{padding:9px 10px;border-bottom:1px solid var(--border-2);white-space:nowrap}
-.tbl tr.click{cursor:pointer}
+.tbl tr.click{cursor:pointer}.tbl tr.sym-on td{background:var(--card-2)}.sym-w th{background:transparent}.tbl .sym-x>td{padding:0 0 12px;background:var(--card-2)}.sym-w{width:0;min-width:100%;overflow-x:auto;padding:0 12px;box-sizing:border-box}
 .tbl tr.click:hover td{background:var(--card-2)}
 .tbl .r{text-align:right}
 .side-tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}
@@ -162,8 +162,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeri
 .tk-ns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.tk-ns button{font-family:inherit}.tk-f{gap:8px;flex-wrap:wrap;margin-bottom:12px}.tk-f #tk-q{width:180px}.tk-t td{vertical-align:top}.tk-t .tk-a{white-space:normal;overflow-wrap:anywhere;width:36%}.pe-t .pe-m{white-space:normal;overflow-wrap:anywhere;width:40%}.pe-me td{background:var(--accent-soft)}.tk-t .tk-a>div+div{margin-top:4px}
 @media (max-width:1000px){.tk-add{grid-template-columns:1fr 1fr}.tk-add .tk-m{grid-column:1/-1}}
 @media (max-width:700px){.tk-t thead{display:none}.tk-t tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--border)}.tk-t td{border:0;padding:0}.tk-t .tk-a,.tk-t .tk-me{grid-column:1/-1;width:auto}.tk-t .tk-me{display:flex;flex-wrap:wrap;gap:2px 10px}.tk-t .tk-me::before{content:"我的入場："}}
-#drawer .pe-t thead{display:none}#drawer .pe-t tr{display:grid;grid-template-columns:84px 1fr auto auto;gap:2px 12px;padding:8px 6px;border-bottom:1px solid var(--border)}#drawer .pe-t td{border:0;padding:0}#drawer .pe-t .pe-m{grid-column:2/-1;width:auto}#drawer .pe-t .pe-m:empty{display:none}#drawer .pe-me{background:var(--accent-soft)}
-@media (max-width:700px){#peers .pe-t thead{display:none}#peers .pe-t tr{display:grid;grid-template-columns:84px 1fr auto auto;gap:2px 10px;padding:8px 6px;border-bottom:1px solid var(--border)}#peers .pe-t td{border:0;padding:0}#peers .pe-t .pe-m{grid-column:2/-1;width:auto}#peers .pe-t .pe-m:empty{display:none}#peers .pe-me{background:var(--accent-soft)}}
+#drawer .pe-t thead{display:none}#drawer .pe-t tr{display:grid;grid-template-columns:84px 1fr auto auto;gap:2px 12px;padding:8px 6px;border-bottom:1px solid var(--border)}#drawer .pe-t td{border:0;padding:0}#drawer .pe-t .pe-m{grid-column:2/-1;width:auto}#drawer .pe-t .pe-m:empty{display:none}#drawer .pe-me{background:var(--accent-soft)}#drawer .pe-t .tk-dr td{grid-column:1/-1;padding:10px 12px 12px}
+@media (max-width:700px){#peers .pe-t thead{display:none}#peers .pe-t tr{display:grid;grid-template-columns:84px 1fr auto auto;gap:2px 10px;padding:8px 6px;border-bottom:1px solid var(--border)}#peers .pe-t td{border:0;padding:0}#peers .pe-t .pe-m{grid-column:2/-1;width:auto}#peers .pe-t .pe-m:empty{display:none}#peers .pe-me{background:var(--accent-soft)}#peers .pe-t .tk-dr td{grid-column:1/-1;padding:10px 12px 12px}}
 .pd{padding:4px 18px 18px}.pd-l{margin-top:12px}.tk-nov label:nth-child(2){display:none}.pd-i{padding:12px 0;border-top:1px solid var(--border)}.pd-i p{margin:6px 0 0;white-space:pre-line;line-height:1.7;overflow-wrap:anywhere}.pd .tk-dl{margin-top:8px}
 .tk-k{gap:10px;flex-wrap:wrap;margin-bottom:12px}.tk-isv .f:has(#tk-s),.tk-isv .f:has(#tk-a),.tk-isv .f:has(#tk-m){display:none}.tk-more{display:grid;gap:10px;margin-top:12px}.tk-more .inp{width:100%}.tk-more textarea{resize:vertical;font:inherit;line-height:1.6}.tk-g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media (max-width:700px){.tk-g{grid-template-columns:1fr}}
 .tk-pb{display:inline-flex;gap:8px;flex-wrap:wrap;margin-left:8px;font-size:12px}.tk-pb .lnk,.tk-pb a{font-weight:500}.tk-pt{padding:0 7px;border:1px solid var(--border);border-radius:99px;color:var(--text-2,inherit)}
@@ -377,8 +377,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
   .side-foot{display:block;margin-top:auto;padding:0}.side-foot #store-status,.side-foot .credit,#cloud-status{display:none}#cloud-out{padding:8px 6px}
 }
 .content.stale{opacity:.45}#f-ok:disabled{opacity:.45;cursor:default}#f-dirty{color:var(--accent);font-weight:600}#f-dirty:empty{display:none}
-@media (max-width:860px){.filters>#f-ok,.filters>#f-dirty{order:9;grid-column:1/-1}.filters>#f-ok{justify-content:center}#net-hk{grid-column:1/-1}}
-#net-hk .val{white-space:nowrap}@media (min-width:861px) and (max-width:1420px){#net-hk .val{font-size:16px}}
+@media (max-width:860px){.filters>#f-ok,.filters>#f-dirty{order:9;grid-column:1/-1}.filters>#f-ok{justify-content:center}}
 .nw{white-space:nowrap}.tt-m{display:none}
 @media (max-width:860px){.tt-m{display:block;margin-top:3px}.tt-p{display:flex;gap:6px;align-items:baseline}}
 @media (min-width:861px){#lg-tbl th,#lg-tbl td{padding-left:6px;padding-right:6px}}
@@ -1418,7 +1417,7 @@ function saveSettingsPatch(patch) { Store.saveSettings({ ...settings(), ...patch
 
 /* ===== 中文介面：只改顯示文字，不改你的資料、標籤或匯出檔 ===== */
 const ZH = {
-  "Daily Journal":"以往日誌","Trade Log":"自動覆盤","Reports":"報告","Playbook":"Setup 手冊","Progress Tracker":"紀律追蹤","Settings":"設定",
+  "Daily Journal":"以往日誌","Trade Log":"覆盤","Reports":"報告","Playbook":"Setup 手冊","Progress Tracker":"紀律追蹤","Settings":"設定",
   "Trading Journal":"交易覆盤","Add trades":"匯入新檔案","Import trades":"匯入交易",
   "Saved privately in this browser":"已儲存在這個瀏覽器","Not saved (browser storage blocked)":"沒有儲存（瀏覽器封鎖了儲存空間）","Your data never leaves this device. Export a backup from Settings.":"可在「設定」匯出備份。",
   "All time":"全部日期","Today":"今日","This week":"本週","This month":"本月","Last month":"上月","Last 30 days":"最近 30 日","Last 90 days":"最近 90 日","Year to date":"今年至今","Custom range":"自訂日期","All accounts":"全部帳戶","All symbols":"全部股票","All setups":"全部 setup","No setup tagged":"未選 setup",
@@ -1709,8 +1708,8 @@ function renderShell() {
 }
 
 function renderTopbar(title, showFilters = true) {
-  // 交易紀錄頁：揀條件時先存入 App.draft，按「確認」才套用
-  const T = App.route === "trades"; if (!T) App.draft = null;
+  // 以往日誌、報告、覆盤：揀條件時先存入 App.draft，按「確認」才套用
+  const T = showFilters; if (!T) App.draft = null;
   const f = T ? { ...App.filters, acct: App.acct, ...App.draft } : App.filters, s = settings();
   const pool = T && App.draft ? (App.acct && !App.multi ? Core.buildTrades(App.fills, s) : App.allTrades || []).filter(t => (!f.acct || f.acct === "*" || t.account === f.acct) && ((f.cat || "stock") === "all" || t.cls === (f.cat || "stock"))) : App.trades;
   const accounts = [...new Set(App.trades.map(t => t.account))].sort();
@@ -1731,16 +1730,9 @@ function renderTopbar(title, showFilters = true) {
       <select class="sel" id="f-setup" aria-label="Setup">${opt("all", "All setups", f.setup)}${visSetups(f.setup).map(x => opt(x.id, x.name, f.setup)).join("")}${opt("__none", "No setup tagged", f.setup)}</select>
       ${T ? `<button class="btn primary" id="f-ok">確認</button><span class="small" id="f-dirty" role="status"></span>` : ""}
     </div>` : ""}`;
-  if (T) { bindDraft(title); return; }
-  const bind = (id, key) => { const el = $("#" + id); if (el) el.onchange = () => { App.filters[key] = el.value; persistFilters(); render(); }; };
-  { const el = $("#f-acct"); if (el) el.onchange = () => { Object.assign(App.filters, { acct: el.value, account: "all", symbol: "all" }); App.stF = ""; persistFilters(); recompute(); }; }
-  { const el = $("#f-cat"); if (el) el.onchange = () => { App.filters.cat = el.value; App.filters.symbol = "all"; persistFilters(); recompute(); }; }
-  bind("f-range", "range"); bind("f-from", "from");
-  { const r = $("#f-range"); if (r) { const ob = r.onchange; r.onchange = () => { if (r.value === "month" || r.value === "lastmonth") { const d = new Date(); if (r.value === "lastmonth") d.setDate(0); App.calMonth = isoD(d).slice(0, 7); } ob(); }; } } bind("f-to", "to"); bind("f-account", "account"); bind("f-symbol", "symbol");
-  bind("f-setup", "setup");
-  const fm = $("#f-more"); if (fm) fm.onclick = () => { App.fOpen = !App.fOpen; render(); };
+  if (T) bindDraft(title);
 }
-/* 交易紀錄頁的篩選：改動先不套用，按「確認」才更新結果 */
+/* 頁頂的篩選：改動先不套用，按「確認」才更新結果 */
 function bindDraft(title) {
   const cur = k => k === "acct" ? App.acct : k === "cat" ? App.filters.cat || "stock" : App.filters[k];
   const dirty = () => Object.keys(App.draft || {}).some(k => App.draft[k] !== cur(k));
@@ -1753,6 +1745,7 @@ function bindDraft(title) {
   $("#f-ok").onclick = () => {
     const n = { ...App.filters, ...App.draft }; if (n.range === "custom" && n.from && n.to && n.from > n.to) { UI.toast("開始日期不可遲過結束日期"); return; }
     const re = ["acct", "cat"].some(k => k in (App.draft || {}) && App.draft[k] !== cur(k));
+    if (App.draft && App.draft.range !== App.filters.range && /^(last)?month$/.test(App.draft.range)) { const d = new Date(); if (App.draft.range === "lastmonth") d.setMonth(d.getMonth(), 0); App.calMonth = isoD(d).slice(0, 7); }
     Object.assign(App.filters, App.draft); App.draft = null; App.stF = ""; App.fOpen = false; persistFilters(); re ? recompute() : render();
   };
   mark();
@@ -1767,7 +1760,7 @@ function render() {
 }
 function routeOf(h) { return PAGES.some(p => p[0] === h) ? h : "reports"; }
 /* 沒有指定頁面，或舊的總覽、紀律追蹤連結：打開 報告 的相應分頁 */
-function routeTo(h) { App.route = routeOf(h); if (App.route !== h) App.reportTab = h === "progress" ? "progress" : "overview"; autoRange(); }
+function routeTo(h) { App.draft = null; App.route = routeOf(h); if (App.route !== h) App.reportTab = h === "progress" ? "progress" : "overview"; autoRange(); }
 function renderInner() {
   if (!Store.state.loaded) return;
   destroyCharts(); chartBase();
@@ -1802,16 +1795,7 @@ function filterNote(r) {
 }
 
 /* ---------- 報告 > 總覽 ---------- */
-function kpiUnit() { if (!App.kpiUnit) { try { App.kpiUnit = localStorage.getItem("tj.kpiUnit") || "$"; } catch { App.kpiUnit = "$"; } } return App.kpiUnit; }
-/* 交易紀錄頁：所選條件的淨盈虧（港元） */
-function netTileHK(trades, s) {
-  const useR = kpiUnit() === "R", f = App.filters, [a, b] = dateRange(), usd = trades.reduce((x, t) => x + t.hk, 0) / HKD_RATE, v = useR ? usd / Core.oneR(settings()) : usd * HKD_RATE, sl = x => x.replace(/-/g, "/");
-  const when = a <= "0000" && b >= "9999" ? "全部日期" : a <= "0000" ? `至 ${sl(b)}` : b >= "9999" ? `${sl(a)} 起` : a === b ? sl(a) : `${sl(a)} 至 ${sl(b)}`;
-  return `<div class="card kpi" id="net-hk"><div style="min-width:0;flex:1"><div class="lbl">淨盈虧<span class="spacer"></span>
-    <span class="seg mini" role="group" aria-label="淨盈虧顯示單位"><button data-kpi-unit="$" class="${useR ? "" : "on"}">HKD$</button><button data-kpi-unit="R" class="${useR ? "on" : ""}">R</button></span></div>
-    <div class="val ${plClass(v)}">${useR ? (v >= 0 ? "+" : "") + v.toFixed(2) + "R" : fmtHK(v)}</div><div class="sub">${esc(f.symbol === "all" ? "全部股票" : f.symbol)} · <span style="display:inline-block">${when}</span><br>已扣費用，<span style="display:inline-block">即 ${fmt$(usd)}</span></div></div></div>`;
-}
-/* 報告 > 總覽：預設以 R 顯示，可轉港元（與交易紀錄頁的選擇分開記住） */
+/* 報告 > 總覽：預設以 R 顯示，可轉港元 */
 function repUnit() { if (!App.repUnit) { try { App.repUnit = localStorage.getItem("tj.repUnit") || "R"; } catch { App.repUnit = "R"; } } return App.repUnit; }
 function netTile(s) {
   const useR = repUnit() === "R", miss = s.count - s.rCount, H = v => fmtHK(v * HKD_RATE);
@@ -2209,12 +2193,12 @@ function calcOut() {
   const m = (v, h = hk) => (h ? "HKD$" : "USD$") + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), us = v => hk ? `<small>${m(v / fx, false)}</small>` : "";
   if (!(e > 0 && s > 0 && a > 0)) return `<div class="small muted">填好入場價、止蝕價和組合總值，結果會即時顯示。</div>`;
   if (e === s) return `<div class="small pc-w">入場價和止蝕價相同，計不到倉位。</div>`;
-  const slp = Math.round(Math.abs(e - s) / e * 1e4) / 100;   // 超過 5% 用紅字提醒，少於 2.5% 用綠字
+  const slp = Math.round(Math.abs(e - s) / e * 1e4) / 100;   // 超過 3% 用紅字提醒，少於 1.5% 用綠字
   const R = CALC_RISK.map(p => calcPos(e, s, a, p, fx)), L = [["倉位金額", x => m(x.size) + us(x.size)],
     ["倉位 %", x => `${x.pos.toFixed(2)}%${x.pos > 100 ? `<small class="pc-w">超過組合總值</small>` : ""}`],
     ["股數", x => `<span class="pc-q">${x.q.toLocaleString("en-US")}</span>${x.q ? "" : `<small class="pc-w">不足一股</small>`}`],
     ["止蝕金額", x => m(x.loss) + us(x.loss) + `<small>上限 ${m(x.risk)}</small>`]];
-  return `<div class="pc-top${slp > 5 ? " pc-hi" : slp < 2.5 ? " pc-lo" : ""}"><span class="t2">止蝕幅度 SL %</span><b>${slp.toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
+  return `<div class="pc-top${slp > 3 ? " pc-hi" : slp < 1.5 ? " pc-lo" : ""}"><span class="t2">止蝕幅度 SL %</span><b>${slp.toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
     <table class="pc-t"><thead><tr><th>組合風險</th>${CALC_RISK.map(p => `<th>${p}%</th>`).join("")}</tr></thead><tbody>${L.map(([l, f]) => `<tr><td>${l}</td>${R.map(x => `<td>${f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     <div class="pc-c">${R.map((x, i) => `<div><h4>組合風險 ${CALC_RISK[i]}%</h4>${L.map(([l, f]) => `<p><span>${l}</span><b>${f(x)}</b></p>`).join("")}</div>`).join("")}</div>
     <div class="small muted">股數向下取整，所以實際止蝕金額不會超過上限。未計佣金和跳空。${hk ? "港股要再按每手股數向下調整；匯率 1 美元 = 7.8 港元。" : ""}</div>`;
@@ -2479,7 +2463,7 @@ function allCard() {
     ${yearTable()}
     <div class="acct-notes small"><p><b>年份：</b>按賣出日期計。同一筆交易分兩年賣出，會逐張賣單分開計。</p>${noTr.length ? `<p><b>未齊：</b>${noTr.map(esc).join("、")} 未有港股、美股和 ETF 的訂單檔，所以每年合計不是全部盈虧。</p>` : ""}${histNote()}<p><b>新股：</b>只在「香港新股」和「連新股合計」兩行出現，不計入上面的總數、勝率和其他統計。</p><p><b>勝率和期望值：</b>合計主動交易中已完結的 ${st.length} 筆，淨盈虧 ${fmtHK(st.reduce((a, t) => a + t.net, 0) * HKD_RATE)}。</p><p><b>配對：</b>買入和賣出只在同一帳戶內配對。</p><p><b>沒有包括：</b>${nU ? `${nU} 筆期初不詳的賣出、` : ""}浮盈虧、股息、利息、加密貨幣、美股新股、存入和提取資金。</p><p><b>匯率：</b>固定 1 美元 = 7.8 港元、1 歐元 = 1.12645 美元。其他頁面仍以美元顯示。</p></div></div></div>`;
 }
-/* ---------- 富途帳戶：short = 總覽的已實現盈虧；否則是「自動覆盤」頁的資料核對 ---------- */
+/* ---------- 富途帳戶：short = 總覽的已實現盈虧；否則是「覆盤」頁的資料核對 ---------- */
 function futuCards(short) {
   const F = App.acctFills.filter(f => f.fu); if (!F.length) return "";
   const A = App.allTrades, U = App.unk || [], im = (settings().futuImp || {})[F[0].a] || {}, K = ["stock", "fund"], sum = (l, g) => l.reduce((a, t) => a + g(t), 0);
@@ -2517,14 +2501,7 @@ function pageTrades(c, banner) {
   { const [a, b] = dateRange(); trades = trades.map(t => { const v = realizedIn(t, a, b); return { ...t, size: sizeOf(t), pct: pctOf(t, a, b), hk: v * HKD_RATE, hkPart: !t.open && Math.abs(v - realizedOf(t)) > .005 }; }); }
   const { key, dir } = App.sort;
   trades = trades.slice().sort((a, b) => { const x = a[key], y = b[key]; return x === y ? 0 : x === null ? 1 : y === null ? -1 : (x < y ? -1 : 1) * dir; });
-  const s = Core.stats(trades);
-  c.innerHTML = banner + `<div class="grid g-kpi">
-    ${netTileHK(trades, s)}
-    <div class="card kpi"><div><div class="lbl">Trades</div><div class="val">${s.count}</div></div></div>
-    <div class="card kpi"><div><div class="lbl">Win %</div><div class="val">${fmtPct(s.winRate)}</div></div></div>
-    <div class="card kpi"><div><div class="lbl">Profit factor</div><div class="val">${fmtNum(s.pf)}</div></div></div>
-    <div class="card kpi"><div><div class="lbl">Avg R</div><div class="val">${fmtR(s.avgR)}</div></div></div></div>
-  <div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"], ["nostop", `未填止蝕價 (${nStop})`], ["review", `待複核 (${nReview})`]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
+  c.innerHTML = banner + `<div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"], ["nostop", `未填止蝕價 (${nStop})`], ["review", `待複核 (${nReview})`]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <span class="row log-act" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn" id="au-rv" title="一筆接一筆處理自動建議">快速複核 (${nReview})</button><button class="btn more-btn" id="lg-more" aria-expanded="false">更多</button><button class="btn ghost lg-x" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn lg-x" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn lg-x" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn lg-x" id="csv-btn">Export CSV</button></span></div>
     <form class="card-b row" id="sym-find" style="gap:8px;flex-wrap:wrap;padding-bottom:0"><input class="inp" id="sf-in" list="sf-list" autocomplete="off" autocapitalize="characters" placeholder="輸入代碼，例如 GLD" aria-label="搜尋代碼" style="width:200px" value="${App.filters.symbol === "all" ? "" : esc(App.filters.symbol)}"><datalist id="sf-list">${[...new Set((App.allTrades || App.trades).map(t => t.root))].sort().map(x => `<option value="${esc(x)}">`).join("")}</datalist><button class="btn primary" type="submit">搜尋</button>${App.filters.symbol === "all" ? "" : `<button class="btn" type="button" id="sf-x">顯示全部代碼</button>`}<span class="small muted" id="sf-msg" role="status">會搜尋全部帳戶和日期</span></form>
     <div class="card-b row" style="gap:8px;flex-wrap:wrap;padding-bottom:0"><span class="small muted">持倉狀態</span><div class="seg" id="st-f">${[["", `全部 (${Object.values(sts).reduce((a, b) => a + b, 0)})`], ...Object.entries(STATUS).filter(([k]) => sts[k]).map(([k, l]) => [k, `${l} (${sts[k]})`])].map(([v, l]) => `<button data-s="${v}" class="${(App.stF || "") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
@@ -2602,17 +2579,26 @@ function groupBy(trades, keyFn, order) {
   trades.filter(t => !t.open).forEach(t => { [].concat(keyFn(t)).forEach(k => { if (k === null || k === undefined) return; (g[k] = g[k] || []).push(t); }); });
   let keys = Object.keys(g);
   if (order) keys = order.filter(k => g[k]); else keys.sort((a, b) => Core.stats(g[b]).net - Core.stats(g[a]).net);
-  return keys.map(k => ({ key: k, s: Core.stats(g[k]) }));
+  return keys.map(k => ({ key: k, s: Core.stats(g[k]), ts: g[k] }));
 }
 let repId = 0;
-function groupCard(title, rows, labelFn = k => k, headExtra = "", wide = false) {
+function groupCard(title, rows, labelFn = k => k, headExtra = "", wide = false, pick = false) {
   const id = "rep" + (repId++);
   const html = `<div class="card" ${wide ? 'style="grid-column:1/-1"' : ""}><div class="card-h"><h3>${title}</h3>${headExtra}</div><div class="card-b">
     ${rows.length ? `<div class="chart-box sm"><canvas id="${id}"></canvas></div>
     <div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th></th><th class="r">Trades</th><th class="r">Win %</th><th class="r">Net P&L</th><th class="r">Avg / trade</th><th class="r">Profit factor</th><th class="r">Avg R</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(labelFn(r.key))}</td><td class="r">${r.s.count}</td><td class="r">${fmtPct(r.s.winRate)}</td><td class="r ${plClass(r.s.net)}"><b>${fmt$(r.s.net)}</b></td><td class="r ${plClass(r.s.expectancy)}">${fmt$(r.s.expectancy)}</td><td class="r">${fmtNum(r.s.pf)}</td><td class="r">${fmtR(r.s.avgR)}</td></tr>`).join("")}
+    ${rows.map(r => `<tr${pick ? ` class="click" data-sym="${esc(r.key)}"` : ""}><td>${pick ? `<button type="button" class="lnk" aria-expanded="false">${esc(labelFn(r.key))}</button>` : esc(labelFn(r.key))}</td><td class="r">${r.s.count}</td><td class="r">${fmtPct(r.s.winRate)}</td><td class="r ${plClass(r.s.net)}"><b>${fmt$(r.s.net)}</b></td><td class="r ${plClass(r.s.expectancy)}">${fmt$(r.s.expectancy)}</td><td class="r">${fmtNum(r.s.pf)}</td><td class="r">${fmtR(r.s.avgR)}</td></tr>`).join("")}
     </tbody></table></div>` : `<div class="muted">No data yet.</div>`}</div></div>`;
   return { html, draw: () => rows.length && barsChart(id, rows.map(r => labelFn(r.key)), rows.map(r => +r.s.net.toFixed(2))) };
+}
+/* 報告 > 股票：按股票展開該股票的交易，再按一筆打開交易詳情；只有一筆就直接打開 */
+function bindSymRows(c, rows) {
+  const trs = $$("tr[data-sym]", c), of = k => rows.find(r => String(r.key) === k).ts.slice().sort((a, b) => a.entryTime < b.entryTime ? 1 : -1);
+  const paint = () => { $$(".sym-x", c).forEach(x => x.remove()); trs.forEach(tr => { const on = tr.dataset.sym === App.symOpen; $("button", tr).setAttribute("aria-expanded", on); tr.classList.toggle("sym-on", on); if (!on) return;
+    const ts = of(tr.dataset.sym), x = document.createElement("tr"); x.className = "sym-x";
+    x.innerHTML = `<td colspan="7"><div class="sym-w">${tradeTable(ts, ["dateX", "time", "symbol", "side", "qty", "size", "points", "r", "net", "pct", "setup", "plan"])}</div></td>`; tr.after(x); bindTradeRows(x, ts.map(t => t.id)); }); };
+  trs.forEach(tr => tr.onclick = () => { const k = tr.dataset.sym, ts = of(k); if (ts.length === 1) { App.symOpen = null; paint(); openTrade(ts[0].id, [ts[0].id]); return; } App.symOpen = App.symOpen === k ? null : k; paint(); });
+  paint();
 }
 function timeBucket() { if (!App.timeBucket) { let v = 30; try { v = +localStorage.getItem("tj.timeBucket") || 30; } catch {} App.timeBucket = [15, 30, 60].includes(v) ? v : 30; } return App.timeBucket; }
 function pageReports(c, banner) {
@@ -2662,7 +2648,7 @@ function pageReports(c, banner) {
       cards.push(groupCard("By hold time", groupBy(trades, t => B.find(b => t.duration < b[0])[1], B.map(b => b[1]))));
     }
     if (tab === "side") cards.push(groupCard("Long vs short", groupBy(trades, t => t.side, ["Long", "Short"])));
-    if (tab === "symbols") { cards.push(groupCard("By instrument", groupBy(trades, t => t.root))); cards.push(groupCard("By account", groupBy(trades, t => t.account))); }
+    if (tab === "symbols") { const G = groupBy(trades, t => t.root); cards.push(groupCard("By instrument", G, k => k, `<span class="small muted">按股票看每筆交易</span>`, true, true)); draws.push(() => bindSymRows(c, G)); cards.push(groupCard("By account", groupBy(trades, t => t.account), k => k, "", true)); }
     if (tab === "rmult") {
       const B = [[-2, "≤ -2R"], [-1, "-2R to -1R"], [-0.5, "-1R to -0.5R"], [0, "-0.5R to 0"], [0.5, "0 to 0.5R"], [1, "0.5R to 1R"], [2, "1R to 2R"], [3, "2R to 3R"], [Infinity, "≥ 3R"]];
       const withR = trades.filter(t => t.r !== null);
@@ -2671,7 +2657,7 @@ function pageReports(c, banner) {
     }
     if (tab === "emotion") cards.push(groupCard("By emotion at entry", groupBy(trades, t => t.ann.emotion || "Not marked", [...st.emotions, "Not marked"])));
     body = `<div class="grid ${cards.length > 1 ? "g-2" : ""}">${cards.map(x => x.html).join("")}</div>`;
-    draws = cards.map(x => x.draw);
+    draws.push(...cards.map(x => x.draw));
   }
   c.innerHTML = banner + `<div class="seg" id="rt">${tabs.map(([v, l]) => `<button data-v="${v}" class="${tab === v ? "on" : ""}">${l}</button>`).join("")}</div>` + body;
   $$("#rt button", c).forEach(b => b.onclick = () => { App.reportTab = b.dataset.v; try { localStorage.setItem("tj.reportTab", b.dataset.v); } catch {} render(); });
@@ -3097,7 +3083,7 @@ function drawCloudCard() {
     <div><b id="cl-line">${esc(cloudLine())}</b>${Cloud.user ? `<div class="small t2" style="margin-top:4px;overflow-wrap:anywhere">在任何電腦用 ${esc(Cloud.user.email)} 登入，就可以看到以下所有資料。登出時會清除該電腦上的資料，雲端的不受影響。</div>` : ""}</div>
     <div class="kv">${kv("成交", App.fills.length.toLocaleString())}${kv("新股", ipo)}${kv("交易日", Object.keys(S.days).length)}${kv("筆記", Object.keys(S.notes).length)}${kv("圖片", imgs)}${kv("原始檔案", files.length)}</div>
     <div><div class="row" style="margin-bottom:8px"><b>原始檔案</b><span class="spacer"></span><button class="btn sm primary" id="cl-imp">匯入新檔案</button><label class="btn sm">只存檔，不匯入<input type="file" id="cl-add" multiple hidden accept=".csv,.txt,.tsv,.json,.xlsx,.xls,.pdf"></label></div>
-    <div class="small t2" style="margin-bottom:8px">要在「自動覆盤」看到交易，檔案必須是「已匯入」。未匯入的檔案，按旁邊的「匯入」便可，不用重新選檔。</div>
+    <div class="small t2" style="margin-bottom:8px">要在「覆盤」看到交易，檔案必須是「已匯入」。未匯入的檔案，按旁邊的「匯入」便可，不用重新選檔。</div>
     ${files.length ? `<div id="cl-files">${files.map(([id, f]) => `<div class="row" style="border-top:1px solid var(--border);padding:9px 0;gap:8px;flex-wrap:wrap"><div style="flex:1 1 200px;min-width:0"><div style="overflow-wrap:anywhere"><b>${esc(f.name)}</b></div><div class="small muted">${stamp(f.added)} · ${fmtSize(f.size)}${f.account ? " · " + esc(f.account) : ""}${Cloud.user ? Cloud.has("file:" + id) ? " · 已在雲端" : " · 等候上載" : ""}</div><div class="small" data-fst="${id}" style="margin-top:3px"></div></div><div class="row" style="gap:8px"><button class="btn sm primary" data-fim="${id}" hidden>匯入</button><button class="btn sm" data-fdl="${id}">下載</button><button class="btn sm" data-fdel="${id}">刪除</button></div></div>`).join("")}</div>` : `<div class="small muted">未有檔案。以前匯入過的檔案沒有保留原檔，可以用「只存檔，不匯入」補回。</div>`}</div>
     <div class="small muted">不會上載：Twelve Data key（只留在每部電腦，登出時清除）；下載過的股價資料（公開市場資料，留在該電腦）。</div></div>`;
   const now = $("#cl-now", el); if (now) now.onclick = async () => { now.disabled = true; UI.toast(await Cloud.syncNow() ? "已同步" : "未能完成同步，會自動重試"); drawCloudCard(); };
@@ -3444,7 +3430,6 @@ function boot() {
   $("#scrim").onclick = () => { closeModal(); closeDrawer(); };
   document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); closeDrawer(); } if (App.drawerTrade && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { if (e.key === "ArrowRight") $("#tr-next")?.click(); if (e.key === "ArrowLeft") $("#tr-prev")?.click(); } });
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-rep-unit]"); if (!b) return; App.repUnit = b.dataset.repUnit; try { localStorage.setItem("tj.repUnit", App.repUnit); } catch {} render(); });
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-kpi-unit]"); if (!b) return; App.kpiUnit = b.dataset.kpiUnit; try { localStorage.setItem("tj.kpiUnit", App.kpiUnit); } catch {} render(); });
   document.addEventListener("paste", e => App._pasteHandler && App._pasteHandler(e));
   document.addEventListener("focusout", () => { if (App.fillsDirty) { App.fillsDirty = false; setTimeout(() => { if (document.activeElement && document.activeElement.matches("textarea[data-j],.ev-box input,.ev-box select")) { App.fillsDirty = true; return; } recompute(); }, 0); } });
   const h = (location.hash || "").replace("#", ""); routeTo(h);
