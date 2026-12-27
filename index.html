@@ -2035,7 +2035,10 @@ const myBtn = id => `<span class="tk-pb"><span class="tk-pt">只有我</span><bu
 const myGet = id => { const [k, d, i] = String(id).split(":"), j = (Store.state.days[d] || {}).journal || {}; if (k === "v") return (j.tview || "").trim() ? { k, d, text: j.tview.trim() } : null; const l = trList(j.traders), x = k === "m" && l[+i]; return x ? { k, d, i: +i, l, x } : null; };
 function mySet(d, f, v) { const old = (dayDoc(d).journal || {})[f] || ""; saveJournalField(d, f, v, old); commitJournal(); }
 const pdOpen = new Set(), pdLab = (d, n) => `${pdOpen.has(d) ? "收起" : "展開"}交易員紀錄（${n} 項）`;
-const pubDay = d => { const V = pubRows("view").filter(p => p.d === d), A = pubRows("act").filter(p => p.d === d), j = (Store.state.days[d] || {}).journal || {}; A.push(...trList(j.traders).map((x, i) => ({ my: `m:${d}:${i}`, kind: "act", trader: trName(x[0]) || "未填姓名", sym: x[1], act: x[2], note: x[3] }))); if ((j.tview || "").trim()) V.push({ my: "v:" + d, kind: "view", trader: "", note: j.tview.trim() }); return V.length + A.length ? `<div class="pd"><button type="button" class="btn sm" data-pdt="${d}" aria-expanded="${pdOpen.has(d)}">${pdLab(d, V.length + A.length)}</button><div class="pd-l" ${pdOpen.has(d) ? "" : "hidden"}>${[...A, ...V].map(p => `<div class="pd-i"><div class="pd-h"><b>${esc(p.trader)}</b> <b>${p.kind === "view" ? "市場觀察" : esc((p.act + " " + p.sym).trim() || "未填動作")}</b> <span class="tk-pb"><span class="tk-pt">${p.my ? "只有我" : "公開"}</span>${pubSrc(p)}${p.my || Cloud.pub.can ? `<button class="lnk" data-pj="${esc(p.my || p.id)}">修改</button>` : ""}</span></div>${p.kind === "act" ? pubDet(p) : ""}${p.note ? `<p>${esc(p.note)}</p>` : ""}</div>`).join("")}</div></div>` : ""; };
+/* 以往日誌選了代碼時，只留下與該代碼有關的交易員紀錄 */
+const jSym = () => App.route === "journal" && App.filters.symbol !== "all" ? App.filters.symbol : "";
+const trHit = (p, q) => !q || (p.kind === "view" ? saysSym(p.note, q) : symKey(p.sym) === symKey(q));
+const pubDay = d => { const q = jSym(); let V = pubRows("view").filter(p => p.d === d), A = pubRows("act").filter(p => p.d === d); const j = (Store.state.days[d] || {}).journal || {}; A.push(...trList(j.traders).map((x, i) => ({ my: `m:${d}:${i}`, kind: "act", trader: trName(x[0]) || "未填姓名", sym: x[1], act: x[2], note: x[3] }))); if ((j.tview || "").trim()) V.push({ my: "v:" + d, kind: "view", trader: "", note: j.tview.trim() }); V = V.filter(p => trHit(p, q)); A = A.filter(p => trHit(p, q)); return V.length + A.length ? `<div class="pd"><button type="button" class="btn sm" data-pdt="${d}" aria-expanded="${pdOpen.has(d)}">${pdLab(d, V.length + A.length)}</button><div class="pd-l" ${pdOpen.has(d) ? "" : "hidden"}>${[...A, ...V].map(p => `<div class="pd-i"><div class="pd-h"><b>${esc(p.trader)}</b> <b>${p.kind === "view" ? "市場觀察" : esc((p.act + " " + p.sym).trim() || "未填動作")}</b> <span class="tk-pb"><span class="tk-pt">${p.my ? "只有我" : "公開"}</span>${pubSrc(p)}${p.my || Cloud.pub.can ? `<button class="lnk" data-pj="${esc(p.my || p.id)}">修改</button>` : ""}</span></div>${p.kind === "act" ? pubDet(p) : ""}${p.note ? `<p>${esc(p.note)}</p>` : ""}</div>`).join("")}</div></div>` : ""; };
 /* Catalyst / Earnings：每行一隻股票和一個事件，以文字存在 journal.events（股票 Tab 事件） */
 const evList = x => String(x || "").split("\n").filter(l => l.trim()).map(l => { const i = l.indexOf("\t"); return i < 0 ? ["", l] : [l.slice(0, i), l.slice(i + 1)]; });
 const evRow = ([s, e]) => `<div class="ev-row"><input class="inp ev-s" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="股票代碼" aria-label="股票代碼" value="${esc(s)}"><input class="inp ev-e" autocomplete="off" placeholder="事件" aria-label="事件" value="${esc(e)}"><button type="button" class="btn ghost ev-x" aria-label="刪除這行" title="刪除這行">✕</button></div>`;
@@ -2329,21 +2332,21 @@ function pageJournal(c, banner) {
   const trades = filtered();
   const byDay = {};
   trades.forEach(t => (byDay[t.date] = byDay[t.date] || []).push(t));
-  const [a, b] = dateRange();
+  const [a, b] = dateRange(), q = jSym();
   for (const [d, doc] of Object.entries(Store.state.days)) {
     const j = doc && doc.journal || {};
-    if ((j.plan || j.review || j.mood || j.events || j.traders || j.tview) && d >= a && d <= b && !byDay[d]) byDay[d] = [];
+    if (q ? trList(j.traders).some(x => trHit({ kind: "act", sym: x[1] }, q)) || trHit({ kind: "view", note: j.tview || "" }, q) : (j.plan || j.review || j.mood || j.events || j.traders || j.tview)) if (d >= a && d <= b && !byDay[d]) byDay[d] = [];
   }
-  for (const k of ["act", "view"]) pubRows(k).forEach(p => { if (p.d >= a && p.d <= b && !byDay[p.d]) byDay[p.d] = []; });
+  for (const k of ["act", "view"]) pubRows(k).forEach(p => { if (p.d >= a && p.d <= b && !byDay[p.d] && trHit(p, q)) byDay[p.d] = []; });
   const LX = longDays(); for (const d in LX) if (d >= a && d <= b && !byDay[d]) byDay[d] = [];
   let dates = Object.keys(byDay).sort().reverse();
   if (App.journalFocus) { dates = dates.filter(d => d === App.journalFocus).concat(dates.filter(d => d !== App.journalFocus)); }
   const shown = dates.slice(0, App.journalLimit);
-  c.innerHTML = banner + `<div class="row"><span class="t2">${dates.length} day${dates.length === 1 ? "" : "s"}</span><span class="spacer"></span><a class="small" href="#today">到「今日日誌」寫新日誌</a></div>${MK_KEY}` +
+  c.innerHTML = banner + `<div class="row"><span class="t2">${dates.length} day${dates.length === 1 ? "" : "s"}</span>${q ? `<span class="small muted">只顯示 ${esc(q)} 的交易和交易員紀錄</span>` : ""}<span class="spacer"></span><a class="small" href="#today">到「今日日誌」寫新日誌</a></div>${MK_KEY}` +
     shown.map(d => {
       const ts = byDay[d], s = Core.stats(ts), j = dayDoc(d).journal || {};
       return `<div class="card day-card" id="day-${d}">
-        <div class="day-h"><span class="d">${fmtDate(d)}</span><span class="${plClass(s.net)}" style="font-weight:700">Net P&L ${fmt$(s.net)}</span>${App.journalFocus === d ? '<span class="badge">Selected</span>' : ""}<span class="spacer"></span>
+        <div class="day-h"><span class="d">${fmtDate(d)}</span>${q && !ts.length ? "" : `<span class="${plClass(s.net)}" style="font-weight:700">Net P&L ${fmt$(s.net)}</span>`}${App.journalFocus === d ? '<span class="badge">Selected</span>' : ""}<span class="spacer"></span>
           ${moodSel(d)}</div>
         <div class="mkt" data-mkt="${d}"><span class="small muted">正在讀取大市資料…</span></div>
         ${ts.length ? `<div class="day-b"><div>${sparkline(ts)}</div><div><div class="mini-stats">
