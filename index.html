@@ -377,7 +377,8 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
   .side-foot{display:block;margin-top:auto;padding:0}.side-foot #store-status,.side-foot .credit,#cloud-status{display:none}#cloud-out{padding:8px 6px}
 }
 .content.stale{opacity:.45}#f-ok:disabled{opacity:.45;cursor:default}#f-dirty{color:var(--accent);font-weight:600}#f-dirty:empty{display:none}
-@media (max-width:860px){.filters>#f-ok,.filters>#f-dirty{order:9;grid-column:1/-1}.filters>#f-ok{justify-content:center}}
+@media (max-width:860px){.filters>#f-ok,.filters>#f-dirty{order:9;grid-column:1/-1}.filters>#f-ok{justify-content:center}#net-hk{grid-column:1/-1}}
+#net-hk .val{white-space:nowrap}@media (min-width:861px) and (max-width:1420px){#net-hk .val{font-size:16px}}
 .nw{white-space:nowrap}.tt-m{display:none}
 @media (max-width:860px){.tt-m{display:block;margin-top:3px}.tt-p{display:flex;gap:6px;align-items:baseline}}
 @media (min-width:861px){#lg-tbl th,#lg-tbl td{padding-left:6px;padding-right:6px}}
@@ -1795,7 +1796,16 @@ function filterNote(r) {
 }
 
 /* ---------- 報告 > 總覽 ---------- */
-/* 報告 > 總覽：預設以 R 顯示，可轉港元 */
+function kpiUnit() { if (!App.kpiUnit) { try { App.kpiUnit = localStorage.getItem("tj.kpiUnit") || "$"; } catch { App.kpiUnit = "$"; } } return App.kpiUnit; }
+/* 覆盤頁：所選條件的淨盈虧（港元） */
+function netTileHK(trades, s) {
+  const useR = kpiUnit() === "R", f = App.filters, [a, b] = dateRange(), usd = trades.reduce((x, t) => x + t.hk, 0) / HKD_RATE, v = useR ? usd / Core.oneR(settings()) : usd * HKD_RATE, sl = x => x.replace(/-/g, "/");
+  const when = a <= "0000" && b >= "9999" ? "全部日期" : a <= "0000" ? `至 ${sl(b)}` : b >= "9999" ? `${sl(a)} 起` : a === b ? sl(a) : `${sl(a)} 至 ${sl(b)}`;
+  return `<div class="card kpi" id="net-hk"><div style="min-width:0;flex:1"><div class="lbl">淨盈虧<span class="spacer"></span>
+    <span class="seg mini" role="group" aria-label="淨盈虧顯示單位"><button data-kpi-unit="$" class="${useR ? "" : "on"}">HKD$</button><button data-kpi-unit="R" class="${useR ? "on" : ""}">R</button></span></div>
+    <div class="val ${plClass(v)}">${useR ? (v >= 0 ? "+" : "") + v.toFixed(2) + "R" : fmtHK(v)}</div><div class="sub">${esc(f.symbol === "all" ? "全部股票" : f.symbol)} · <span style="display:inline-block">${when}</span><br>已扣費用，<span style="display:inline-block">即 ${fmt$(usd)}</span></div></div></div>`;
+}
+/* 報告 > 總覽：預設以 R 顯示，可轉港元（與覆盤頁的選擇分開記住） */
 function repUnit() { if (!App.repUnit) { try { App.repUnit = localStorage.getItem("tj.repUnit") || "R"; } catch { App.repUnit = "R"; } } return App.repUnit; }
 function netTile(s) {
   const useR = repUnit() === "R", miss = s.count - s.rCount, H = v => fmtHK(v * HKD_RATE);
@@ -2501,7 +2511,14 @@ function pageTrades(c, banner) {
   { const [a, b] = dateRange(); trades = trades.map(t => { const v = realizedIn(t, a, b); return { ...t, size: sizeOf(t), pct: pctOf(t, a, b), hk: v * HKD_RATE, hkPart: !t.open && Math.abs(v - realizedOf(t)) > .005 }; }); }
   const { key, dir } = App.sort;
   trades = trades.slice().sort((a, b) => { const x = a[key], y = b[key]; return x === y ? 0 : x === null ? 1 : y === null ? -1 : (x < y ? -1 : 1) * dir; });
-  c.innerHTML = banner + `<div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"], ["nostop", `未填止蝕價 (${nStop})`], ["review", `待複核 (${nReview})`]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
+  const s = Core.stats(trades);
+  c.innerHTML = banner + `<div class="grid g-kpi">
+    ${netTileHK(trades, s)}
+    <div class="card kpi"><div><div class="lbl">Trades</div><div class="val">${s.count}</div></div></div>
+    <div class="card kpi"><div><div class="lbl">Win %</div><div class="val">${fmtPct(s.winRate)}</div></div></div>
+    <div class="card kpi"><div><div class="lbl">Profit factor</div><div class="val">${fmtNum(s.pf)}</div></div></div>
+    <div class="card kpi"><div><div class="lbl">Avg R</div><div class="val">${fmtR(s.avgR)}</div></div></div></div>
+  <div class="card"><div class="card-h"><div class="seg" id="lf">${[["all", "All"], ["win", "Winners"], ["loss", "Losers"], ["untagged", "Needs review"], ["broken", "Broke plan"], ["nostop", `未填止蝕價 (${nStop})`], ["review", `待複核 (${nReview})`]].map(([v, l]) => `<button data-v="${v}" class="${lf === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <span class="row log-act" style="gap:6px;flex-wrap:wrap"><button class="btn primary" id="au-run" title="按你的 setup 及交易規則，自動建議 setup 和錯誤">自動覆盤</button><button class="btn" id="au-rv" title="一筆接一筆處理自動建議">快速複核 (${nReview})</button><button class="btn more-btn" id="lg-more" aria-expanded="false">更多</button><button class="btn ghost lg-x" id="au-cfg" title="自動覆盤設定" aria-label="自動覆盤設定">⚙</button><button class="btn lg-x" id="au-exp" title="匯出低信心或未處理的交易，交給 AI 看圖複核">匯出待複核</button><label class="btn lg-x" title="CSV with columns id (or symbol + entry_time), setup (id or name) and optional mistakes (separated by ;)">Import setup tags<input type="file" id="tag-file" accept=".csv,text/csv" hidden></label><button class="btn lg-x" id="csv-btn">Export CSV</button></span></div>
     <form class="card-b row" id="sym-find" style="gap:8px;flex-wrap:wrap;padding-bottom:0"><input class="inp" id="sf-in" list="sf-list" autocomplete="off" autocapitalize="characters" placeholder="輸入代碼，例如 GLD" aria-label="搜尋代碼" style="width:200px" value="${App.filters.symbol === "all" ? "" : esc(App.filters.symbol)}"><datalist id="sf-list">${[...new Set((App.allTrades || App.trades).map(t => t.root))].sort().map(x => `<option value="${esc(x)}">`).join("")}</datalist><button class="btn primary" type="submit">搜尋</button>${App.filters.symbol === "all" ? "" : `<button class="btn" type="button" id="sf-x">顯示全部代碼</button>`}<span class="small muted" id="sf-msg" role="status">會搜尋全部帳戶和日期</span></form>
     <div class="card-b row" style="gap:8px;flex-wrap:wrap;padding-bottom:0"><span class="small muted">持倉狀態</span><div class="seg" id="st-f">${[["", `全部 (${Object.values(sts).reduce((a, b) => a + b, 0)})`], ...Object.entries(STATUS).filter(([k]) => sts[k]).map(([k, l]) => [k, `${l} (${sts[k]})`])].map(([v, l]) => `<button data-s="${v}" class="${(App.stF || "") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
@@ -3430,6 +3447,7 @@ function boot() {
   $("#scrim").onclick = () => { closeModal(); closeDrawer(); };
   document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); closeDrawer(); } if (App.drawerTrade && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { if (e.key === "ArrowRight") $("#tr-next")?.click(); if (e.key === "ArrowLeft") $("#tr-prev")?.click(); } });
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-rep-unit]"); if (!b) return; App.repUnit = b.dataset.repUnit; try { localStorage.setItem("tj.repUnit", App.repUnit); } catch {} render(); });
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-kpi-unit]"); if (!b) return; App.kpiUnit = b.dataset.kpiUnit; try { localStorage.setItem("tj.kpiUnit", App.kpiUnit); } catch {} render(); });
   document.addEventListener("paste", e => App._pasteHandler && App._pasteHandler(e));
   document.addEventListener("focusout", () => { if (App.fillsDirty) { App.fillsDirty = false; setTimeout(() => { if (document.activeElement && document.activeElement.matches("textarea[data-j],.ev-box input,.ev-box select")) { App.fillsDirty = true; return; } recompute(); }, 0); } });
   const h = (location.hash || "").replace("#", ""); routeTo(h);
