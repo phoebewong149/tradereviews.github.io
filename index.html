@@ -387,6 +387,12 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 .nw{white-space:nowrap}.tt-m{display:none}
 @media (max-width:860px){.tt-m{display:block;margin-top:3px}.tt-p{display:flex;gap:6px;align-items:baseline}}
 @media (min-width:861px){#lg-tbl th,#lg-tbl td{padding-left:6px;padding-right:6px}}
+/* 倉位計算機 */
+.pc-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pc-in .inp,.pc-in .sel{width:100%;min-height:40px;font-size:16px}
+.pc-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pc-top b{font-size:24px}
+.pc-t{width:100%;border-collapse:collapse;table-layout:fixed}.pc-t th,.pc-t td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--border);vertical-align:top;font-variant-numeric:tabular-nums}.pc-t tr>:first-child{text-align:left;width:19%;color:var(--text-2);font-weight:600}.pc-t td{font-weight:700}.pc-t small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-t .pc-q{font-size:20px;color:var(--accent)}.pc-w{color:var(--warn)!important}
+@media (max-width:600px){.pc-in{grid-template-columns:1fr 1fr}.pc-t,.pc-t tbody,.pc-t thead{display:block}.pc-t tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--border);padding:7px 0}.pc-t tr>:first-child{grid-column:1/-1;width:auto;padding-bottom:0;font-size:12px}.pc-t th,.pc-t td{border:0;padding:3px 2px;font-size:13px}.pc-t small{font-size:11px}}
+@media (max-width:380px){.pc-t th,.pc-t td{padding:3px 0;font-size:12px}}
 </style>
 <script data-goatcounter="https://drozier.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -1702,6 +1708,7 @@ function sparkline(trades) {
 
 /* ---------- Layout ---------- */
 const ICONS = {
+  calc: '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01"/>',
   traders: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
   ipo: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
   weekly: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l3 3 5-5"/>',
@@ -1722,7 +1729,7 @@ const PAGES = [["dashboard", "Dashboard"], ["today", "今日日誌"], ["journal"
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
 
 function renderShell() {
-  $("#nav").innerHTML = PAGES.map(([k, l]) => `<a href="#${k}" class="${App.route === k ? "active" : ""}" title="${l}">${icon(k)}<span>${l}</span></a>`).join("");
+  $("#nav").innerHTML = `<a href="#${App.route}" id="nav-calc" role="button" title="倉位計算機" onclick="event.preventDefault();openCalc()">${icon("calc")}<span>倉位計算機</span></a>` + PAGES.map(([k, l]) => `<a href="#${k}" class="${App.route === k ? "active" : ""}" title="${l}">${icon(k)}<span>${l}</span></a>`).join("");
   const m = Store.mode;
   $("#store-status").innerHTML = (m === "idb" ? '<span class="store-pill" title="Your data never leaves this device. Export a backup from Settings."><i class="dot ok"></i>Saved privately in this browser</span>'
     : '<span class="store-pill"><i class="dot"></i>Not saved (browser storage blocked)</span>');
@@ -2231,6 +2238,34 @@ function openPositions() {
 }
 const pxNum = v => (+v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 });
 let posQ = {}, posBusy = "", posMsg = "", posLong = false;   // posLong：長線倉位是否展開，預設收起
+/* 倉位計算機：股數 = 組合總值 × 風險 % ÷ 每股止蝕距離，向下取整。只計算，不儲存、不改 1R 設定 */
+const CALC_RISK = [0.3, 0.4, 0.5];
+let calcIn = { e: "", s: "", a: "", c: "USD" };
+function calcPos(entry, stop, acct, pct, fx = 1) {   // acct 是美元；fx = 1 美元兌股價貨幣
+  const dist = Math.abs(entry - stop), risk = acct * fx * pct / 100, q = Math.floor(risk / dist + 1e-9);
+  return { risk, q, size: q * entry, pos: q * entry / (acct * fx) * 100, loss: q * dist, real: q * dist / (acct * fx) * 100 };
+}
+function calcOut() {
+  const n = v => parseFloat(String(v).replace(/,/g, "")), e = n(calcIn.e), s = n(calcIn.s), a = n(calcIn.a), hk = calcIn.c === "HKD", fx = hk ? HKD_RATE : 1;
+  const m = (v, h = hk) => (h ? "HKD$" : "USD$") + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), us = v => hk ? `<small>${m(v / fx, false)}</small>` : "";
+  if (!(e > 0 && s > 0 && a > 0)) return `<div class="small muted">填好入場價、止蝕價和組合總值，結果會即時顯示。</div>`;
+  if (e === s) return `<div class="small pc-w">入場價和止蝕價相同，計不到倉位。</div>`;
+  const R = CALC_RISK.map(p => calcPos(e, s, a, p, fx)), row = (l, f) => `<tr><td>${l}</td>${R.map(x => `<td>${f(x)}</td>`).join("")}</tr>`;
+  return `<div class="pc-top"><span class="t2">止蝕幅度 SL %</span><b>${(Math.abs(e - s) / e * 100).toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
+    <table class="pc-t"><thead><tr><th>組合風險</th>${CALC_RISK.map(p => `<th>${p}%</th>`).join("")}</tr></thead><tbody>
+    ${row("倉位金額", x => m(x.size) + us(x.size))}
+    ${row("倉位 %", x => `${x.pos.toFixed(2)}%${x.pos > 100 ? `<small class="pc-w">超過組合總值</small>` : ""}`)}
+    ${row("股數", x => `<span class="pc-q">${x.q.toLocaleString("en-US")}</span>${x.q ? "" : `<small class="pc-w">不足一股</small>`}`)}
+    ${row("止蝕金額", x => m(x.loss) + us(x.loss) + `<small>上限 ${m(x.risk)}</small>`)}</tbody></table>
+    <div class="small muted">股數向下取整，所以實際止蝕金額不會超過上限。未計佣金和跳空。${hk ? "港股要再按每手股數向下調整；匯率 1 美元 = 7.8 港元。" : ""}</div>`;
+}
+function openCalc() {
+  if (!calcIn.a) calcIn.a = String(portOf());
+  const f = (k, l, p) => `<label class="f">${l}<input class="inp" inputmode="decimal" autocomplete="off" data-pc="${k}" value="${esc(calcIn[k])}" placeholder="${p}"></label>`;
+  openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("a", "組合總值（USD$）", "20000")}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
+  $$("[data-pc]").forEach(x => x.oninput = () => { calcIn[x.dataset.pc] = x.value; $("#pc-out").innerHTML = calcOut(); });
+  $('[data-pc="e"]').focus();
+}
 /* 同一日買入（做空則是沽出）合併為一批：股數和平均成交價 */
 function posLots(t) {
   const g = {}; t.fills.filter(f => f.side === (t.dir > 0 ? "B" : "S")).forEach(f => { const d = f.t.slice(0, 10), o = g[d] = g[d] || { d, q: 0, n: 0 }; o.q += f.q; o.n += f.q * f.p; });
