@@ -152,7 +152,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeri
 .mini-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px}
 .mini-stats .k{font-size:11.5px;color:var(--muted)} .mini-stats .v{font-weight:650;font-variant-numeric:tabular-nums}
 .lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--text);cursor:pointer;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px}.lnk:hover{color:var(--accent)}
-.pos-tbl th{text-transform:none}.pos-tbl td{vertical-align:top}.pos-lot{display:grid;grid-template-columns:auto auto auto;justify-content:start;column-gap:10px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.6}.pos-lot span:first-child{color:var(--muted);min-width:38px}.pos-lot span:nth-child(2){min-width:44px;text-align:right}.pos-in{width:92px;min-height:32px;padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums}.pos-no{border-color:var(--loss)}.pos-sum{margin-bottom:12px}.pos-sum .v{font-size:18px}.pos-note{margin-top:8px;line-height:1.6}.pos-worst{margin-bottom:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--card-2);line-height:1.6}.pos-worst b{font-size:18px}.pw-l span{display:inline-block}@media (max-width:700px){.pw-l span:first-child{display:block}.pw-l+.pw-l{margin-top:6px}.pos-worst b{font-size:17px}}.pos-lg{margin:16px 0 12px}#pos-ll{margin-top:14px}.lx{padding:4px 18px 14px}.lx h4{margin:0 0 6px;font-size:13px}
+.pos-tbl th{text-transform:none}.pos-tbl td{vertical-align:top}.pos-lot{display:grid;grid-template-columns:auto auto auto;justify-content:start;column-gap:10px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.6}.pos-lot span:first-child{color:var(--muted);min-width:38px}.pos-lot span:nth-child(2){min-width:44px;text-align:right}.pos-in{width:92px;min-height:32px;padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums}.pos-no{border-color:var(--loss)}.pos-sum{margin-bottom:12px}.pos-sum .v{font-size:18px}.pos-note{margin-top:8px;line-height:1.6}.pos-worst{margin-bottom:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--card-2);line-height:1.6}.pw-l b{font-size:18px}.pw-l>span{display:inline-block}.pw-l>span:first-child{min-width:300px;font-weight:700}.pw-l small{margin-left:8px;font-size:12.5px;font-weight:500;color:var(--text-2)}.pw-al{margin-bottom:8px;padding:8px 12px;border-radius:8px;background:var(--loss-bg);color:var(--loss);font-size:17px;font-weight:700}.pw-r{margin:8px 0;padding-top:8px;border-top:1px solid var(--border)}.pos-ok{color:var(--win)}.pos-okt{color:var(--win);margin-left:6px;white-space:nowrap}@media (max-width:700px){.pw-l>span:first-child{display:block;min-width:0}.pw-l+.pw-l{margin-top:6px}.pw-l b{font-size:17px}}.pos-lg{margin:16px 0 12px}#pos-ll{margin-top:14px}.lx{padding:4px 18px 14px}.lx h4{margin:0 0 6px;font-size:13px}
 @media (max-width:1400px){.pos-tbl thead{display:none}.pos-tbl,.pos-tbl tbody{display:block}.pos-tbl tr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;padding:14px 0;border-bottom:1px solid var(--border)}.pos-tbl td{display:block;padding:0;border:0;text-align:left!important;white-space:normal}.pos-tbl td.pos-s,.pos-tbl td.pos-l{grid-column:1/-1}.pos-tbl td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted)}.pos-tbl .pos-in{text-align:left;width:100%;max-width:140px}}
 @media (max-width:640px){.pos-tbl tr{grid-template-columns:1fr 1fr}#pos-card .card-h{flex-wrap:wrap}#j-new-date{flex:1}}
 .j-save{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:0 18px 16px}
@@ -385,7 +385,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 /* 倉位計算機 */
 .pc-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pc-in .inp,.pc-in .sel{width:100%;min-height:40px;font-size:16px}
 .pc-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pc-top b{font-size:24px}.pc-hi b,.pc-hi .t2{color:var(--loss)}.pc-lo b,.pc-lo .t2{color:var(--win)}
-.pc-t{width:100%;border-collapse:collapse;table-layout:fixed}.pc-t th,.pc-t td{padding:10px 5px;text-align:right;border-bottom:1px solid var(--border);vertical-align:top;font-variant-numeric:tabular-nums}.pc-t tr>:first-child{text-align:left;width:15%;color:var(--text-2);font-weight:600}.pc-t td{font-weight:700}.pc-t small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-t .pc-q{font-size:20px;color:var(--accent)}.pc-w{color:var(--warn)!important}
+.pc-t{width:100%;border-collapse:collapse;table-layout:fixed}.pc-t th,.pc-t td{padding:10px 5px;text-align:right;border-bottom:1px solid var(--border);vertical-align:top;font-variant-numeric:tabular-nums}.pc-t tr>:first-child{text-align:left;width:15%;color:var(--text-2);font-weight:600}.pc-t td{font-weight:700}.pc-t small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-t .pc-q{font-size:20px;color:var(--accent)}.pc-w{color:var(--warn)!important}.pc-c b .loss{color:var(--loss)!important}.pc-no{color:var(--loss)!important;font-weight:700!important}.pc-k{padding:10px 14px;border:1px solid var(--border);border-radius:10px;line-height:1.6}.pc-k.hi{background:var(--loss-bg);color:var(--loss)}.pc-k small{display:block;color:var(--text-2);font-size:12.5px}
 .pc-c{display:none}
 @media (max-width:600px){.pc-in{grid-template-columns:1fr 1fr}.pc-t{display:none}.pc-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pc-c>div{border:1px solid var(--border);border-radius:10px;padding:10px}.pc-c h4{margin:0 0 6px;font-size:13px}.pc-c p{margin:0;padding:4px 0;border-top:1px solid var(--border)}.pc-c span:first-child:not(.pc-q){display:block;font-size:12px;color:var(--text-2)}.pc-c b{font-size:14px;font-variant-numeric:tabular-nums}.pc-c small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-c .pc-q{font-size:20px;color:var(--accent)}}
 </style>
@@ -2193,6 +2193,7 @@ const pxNum = v => (+v).toLocaleString("en-US", { minimumFractionDigits: 2, maxi
 let posQ = {}, posBusy = "", posMsg = "", posLong = false;   // posLong：長線倉位是否展開，預設收起
 /* 倉位計算機：股數 = 組合總值 × 風險 % ÷ 每股止蝕距離，向下取整。只計算，不儲存、不改 1R 設定 */
 const CALC_RISK = [0.2, 0.3, 0.4, 0.5], CALC_ACCT = 30000;   // 預設組合總值，與「設定」的 1R 分開
+let calcRisk = null;   // 打開計算機時的持倉風險
 let calcIn = { e: "", s: "", a: "", c: "USD" };
 function calcPos(entry, stop, acct, pct, fx = 1) {   // acct 是美元；fx = 1 美元兌股價貨幣
   const dist = Math.abs(entry - stop), risk = acct * fx * pct / 100, q = Math.floor(risk / dist + 1e-9);
@@ -2207,14 +2208,17 @@ function calcOut() {
   const R = CALC_RISK.map(p => calcPos(e, s, a, p, fx)), L = [["倉位金額", x => m(x.size) + us(x.size)],
     ["倉位 %", x => `${x.pos.toFixed(2)}%${x.pos > 100 ? `<small class="pc-w">超過組合總值</small>` : ""}`],
     ["股數", x => `<span class="pc-q">${x.q.toLocaleString("en-US")}</span>${x.q ? "" : `<small class="pc-w">不足一股</small>`}`],
-    ["止蝕金額", x => m(x.loss) + us(x.loss) + `<small>上限 ${m(x.risk)}</small>`]];
+    ["止蝕金額", x => m(x.loss) + us(x.loss) + `<small>上限 ${m(x.risk)}</small>`]], K = calcRisk;
+  if (K) L.push(["加入後 Total Open Risk", x => { if (!x.q) return "—"; const v = K.tor + x.loss / fx, h = K.over(v); return `<span class="${h ? "loss" : ""}">${p2(K.pc(v))}</span><small>${m(v, false)}</small>${h ? `<small class="pc-no">${K.torHi ? noNew(K) : "超過上限，不要開"}</small>` : ""}`; }]);
   return `<div class="pc-top${slp > 3 ? " pc-hi" : slp < 1.5 ? " pc-lo" : ""}"><span class="t2">止蝕幅度 SL %</span><b>${slp.toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
     <table class="pc-t"><thead><tr><th>組合風險</th>${CALC_RISK.map(p => `<th>${p}%</th>`).join("")}</tr></thead><tbody>${L.map(([l, f]) => `<tr><td>${l}</td>${R.map(x => `<td>${f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     <div class="pc-c">${R.map((x, i) => `<div><h4>組合風險 ${CALC_RISK[i]}%</h4>${L.map(([l, f]) => `<p><span>${l}</span><b>${f(x)}</b></p>`).join("")}</div>`).join("")}</div>
+    ${K ? `<div class="pc-k${K.torHi ? " hi" : ""}">現時 Total Open Risk <b>${p2(K.pc(K.tor))}</b>（${m(K.tor, false)}），上限 <b>${p2(Math.max(0, K.cap))}</b>${K.torHi ? `，已超出，${noNew(K)}` : `，尚餘 ${p2(K.cap - K.pc(K.tor))}`}<small>上限 = ${TOR_CAP}%${K.mode > 0 ? ` + 年初至今已實現利潤 ${p2(K.pc(K.ytd))}` : K.mode < 0 ? ` − 當月已實現虧損 ${p2(K.pc(K.mLoss))}` : ""}，以「設定」的組合總值 ${m(K.acct, false)} 計。${K.noStop ? `未計 ${K.noStop} 個未設止蝕價的持倉。` : ""}只計主動交易。</small></div>` : ""}
     <div class="small muted">股數向下取整，所以實際止蝕金額不會超過上限。未計佣金和跳空。${hk ? "港股要再按每手股數向下調整；匯率 1 美元 = 7.8 港元。" : ""}</div>`;
 }
 function openCalc() {
   if (!calcIn.a) calcIn.a = String(CALC_ACCT);
+  calcRisk = riskNow();
   const f = (k, l, p) => `<label class="f">${l}<input class="inp" inputmode="decimal" autocomplete="off" data-pc="${k}" value="${esc(calcIn[k])}" placeholder="${p}"></label>`;
   openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("a", "組合總值（USD$）", "30000")}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
   $$("[data-pc]").forEach(x => x.oninput = () => { calcIn[x.dataset.pc] = x.value; $("#pc-out").innerHTML = calcOut(); });
@@ -2225,20 +2229,47 @@ function posLots(t) {
   const g = {}; t.fills.filter(f => f.side === (t.dir > 0 ? "B" : "S")).forEach(f => { const d = f.t.slice(0, 10), o = g[d] = g[d] || { d, q: 0, n: 0 }; o.q += f.q; o.n += f.q * f.p; });
   return Object.values(g).sort((a, b) => a.d < b.d ? -1 : 1).map(o => ({ d: o.d, q: o.q, p: o.n / o.q }));
 }
-/* 如果全部跌到止蝕價：相對成本（由買入成本計）和組合回撤（由現價計，已穿止蝕價的當作 0）；沒有現價的不計入回撤 */
-function worstHtml(L, A, R1, lt) {
-  const st = L.filter(p => p.stop), l = st.filter(p => p.px), S = (a, f) => a.reduce((x, p) => x + f(p), 0); if (!st.length) return "";
-  const line = (k, v) => `<div class="pw-l"><span>如果全部跌到止蝕價（${k}）：</span><span><b class="${plClass(v)}">${fmt$(v)}</b>（${fmtR(v / R1)}${A > 0 && !lt ? "，" : ""}</span>${A > 0 && !lt ? `<span>佔組合 <b class="${plClass(v)}">${pctTxt(v / A)}</b>）</span>` : "）"}</div>`, no = L.length - st.length, np = st.length - l.length;
-  return `<div class="pos-worst">${line("相對成本", S(st, p => p.sv))}${lt || !l.length ? "" : line("組合回撤", S(l, p => Math.min(0, p.sv - p.un)))}<div class="small muted">相對成本：由買入成本計。${lt ? "" : "組合回撤：由現價計，包括回吐未實現利潤。"}${no ? `未計 ${no} 個未設止蝕價的持倉。` : ""}${np && !lt ? `回撤未計 ${np} 個沒有現價的持倉。` : ""}未計跳空和滑價。</div></div>`;
-}
-function posHtml() {
-  const C = AutoReview.cfg(), R1 = Core.oneR(settings()), P = openPositions(), sl = d => d.slice(5, 10).replace("-", "/");
+/* 為每個持倉加上現價、市值、到止蝕價的盈虧；ok = 止蝕價已推上（或等於）平均成本價 */
+function posCalc() {
+  const P = openPositions();
   P.forEach(p => {
     const q = posQ[p.t.symbol], f = q && (q.f[p.t.id] ?? 1), auto = q && q.c > 0 && f > 0 ? { p: q.c * f, d: q.d } : null;
     p.auto = !!auto; p.px = auto || (p.man ? { p: +p.man.p, d: p.man.at, m: 1 } : null);
     if (p.px) { p.mv = Math.abs(p.rem * p.px.p * p.pv); p.un = p.at(p.px.p); p.cb = Math.abs(p.rem * p.cost * p.pv); p.ret = p.un / p.cb * 100; }
-    if (p.stop) { p.sv = p.at(p.stop); p.dist = p.px ? (p.stop / p.px.p - 1) * 100 : null; p.hit = p.px && (p.t.dir > 0 ? p.stop >= p.px.p : p.stop <= p.px.p); }
+    if (p.stop) { p.sv = p.at(p.stop); p.dist = p.px ? (p.stop / p.px.p - 1) * 100 : null; p.hit = p.px && (p.t.dir > 0 ? p.stop >= p.px.p : p.stop <= p.px.p); p.ok = p.sv >= 0 || (p.stop - p.cost) * p.t.dir >= -.0051; }
   });
+  return P;
+}
+/* 開倉風險上限：只計主動交易，百分比全部除以「設定」的組合總值（固定數）。
+   年初至今有利潤：上限加上已實現利潤；年初至今虧損：上限扣除當月已實現虧損；未有盈虧：基本上限 */
+const TOR_CAP = 5, HEAT_CAP = 6;
+function riskNow(P = posCalc()) {
+  const acct = portOf(), L = P.filter(p => p.t.cls !== "fund"), st = L.filter(p => p.stop), hp = st.filter(p => p.px), add = (a, f) => a.reduce((x, p) => x + f(p), 0), pc = v => v / acct * 100, y = nyToday().slice(0, 4), m = nyToday().slice(0, 7);
+  const all = App.acct && !App.multi ? Core.enrich(Core.buildTrades(App.fills, settings()), settings(), App.annMap) : App.allTrades || [];
+  let ytd = 0, mtd = 0; all.filter(t => t.cls === "stock" && t.exitQty > 0).forEach(t => Object.entries(realizedBy(t, 7)).forEach(([d, v]) => { if (d.slice(0, 4) === y) ytd += v; if (d === m) mtd += v; }));
+  const mode = Math.abs(ytd) < .005 ? 0 : ytd > 0 ? 1 : -1, tor = add(st, p => Math.max(0, -p.sv)), heat = add(hp, p => Math.max(0, p.un - p.sv)), mLoss = Math.max(0, -mtd);
+  const cap = TOR_CAP + (mode > 0 ? pc(ytd) : mode < 0 ? -pc(mLoss) : 0), hcap = HEAT_CAP + (mode > 0 ? pc(ytd) : 0), over = v => pc(v) > cap + 1e-9;
+  return { acct, tor, heat, ytd, mtd, mLoss, mode, cap, hcap, pc, over, torHi: over(tor), heatHi: pc(heat) > hcap + 1e-9, n: st.length, noStop: L.length - st.length, noPx: st.length - hp.length, open: st.filter(p => !p.ok).length };
+}
+const p2 = v => (v + 1e-9).toFixed(2).replace(/^-0\.00$/, "0.00") + "%", noNew = K => K.mode < 0 ? "本月不開新倉" : "不開新倉";
+function riskHtml(K, R1) {
+  const c = (n, h) => `<b class="${h ? "loss" : ""}">${n}</b>`, line = (en, zh, v, h) => `<div class="pw-l"><span>${en}<small>${zh}</small></span><span>${c(fmt$(v), h)}（${(v / R1).toFixed(2)}R，佔本金 ${c(p2(K.pc(v)), h)}）</span></div>`;
+  const pl = v => `<b class="${plClass(v)}">${fmt$(v)}</b>（${v > 0 ? "+" : ""}${p2(K.pc(v))}）`, T = p2(K.pc(K.tor)), H = p2(K.pc(K.heat)), Y = p2(K.pc(K.ytd)), M = p2(K.pc(K.mLoss)), gt = b => b ? "，超過" : "，未超過";
+  const rule = (h, t) => `<div class="${h ? "loss" : ""}">${t}</div>`;
+  const a = K.mode > 0 ? `Total Open Risk ${T} − 年初至今已實現利潤 ${Y} = ${p2(K.pc(K.tor - K.ytd))}` : K.mode < 0 ? `當月已實現虧損 ${M} + Total Open Risk ${T} = ${p2(K.pc(K.tor + K.mLoss))}` : `Total Open Risk ${T}`;
+  const b = K.mode > 0 ? `Portfolio Heat ${H} − 年初至今已實現利潤 ${Y} = ${p2(K.pc(K.heat - K.ytd))}` : `Portfolio Heat ${H}`;
+  return `<div class="pos-worst">${K.torHi || K.heatHi ? `<div class="pw-al" role="alert">${[K.torHi && noNew(K), K.heatHi && "留意利潤回吐"].filter(Boolean).join("　｜　")}</div>` : ""}
+    ${line("Total Open Risk", "本金風險：由成本價跌到止蝕價", K.tor, K.torHi)}${line("Portfolio Heat", "組合回撤：由現價跌到止蝕價", K.heat, K.heatHi)}
+    <div class="pw-r"><div>年初至今已實現 ${pl(K.ytd)}　本月已實現 ${pl(K.mtd)}</div>${rule(K.torHi, `${a}${gt(K.torHi)} ${TOR_CAP}% 上限${K.torHi ? `：${noNew(K)}` : ""}`)}${rule(K.heatHi, `${b}${gt(K.heatHi)} ${HEAT_CAP}% 上限${K.heatHi ? "：留意利潤回吐" : ""}`)}</div>
+    <div class="small muted">${K.noStop ? `<b class="loss">未計 ${K.noStop} 個未設止蝕價的持倉，實際風險更高。</b>` : ""}${K.noPx ? `Portfolio Heat 未計 ${K.noPx} 個沒有現價的持倉。` : ""}未保本持倉 ${K.open} 個。佔本金 = 除以「設定」的組合總值 ${fmt$(K.acct, 0)}（和 1R 相同），只計主動交易。已鎖定利潤的持倉不會抵銷其他持倉的風險。未計跳空和滑價。</div></div>`;
+}
+/* 長線倉位：只顯示由成本價跌到止蝕價的合計，不設上限 */
+function worstHtml(L, R1) {
+  const st = L.filter(p => p.stop), v = st.reduce((x, p) => x + p.sv, 0), no = L.length - st.length; if (!st.length) return "";
+  return `<div class="pos-worst"><div class="pw-l"><span>如果全部跌到止蝕價（相對成本）：</span><span><b class="${plClass(v)}">${fmt$(v)}</b>（${fmtR(v / R1)}）</span></div><div class="small muted">由買入成本計。${no ? `未計 ${no} 個未設止蝕價的持倉。` : ""}未計跳空和滑價。</div></div>`;
+}
+function posHtml() {
+  const C = AutoReview.cfg(), R1 = Core.oneR(settings()), P = posCalc(), sl = d => d.slice(5, 10).replace("-", "/");
   /* 組合總值＝主動交易持股的現時市值，不計長線倉位，隨股價變動；1R 仍用「設定」的組合總值 */
   const AP = P.filter(p => p.t.cls !== "fund"), A = AP.reduce((x, p) => x + (p.mv || 0), 0), noPx = AP.filter(p => !p.px).length; AP.forEach(p => { if (p.px) p.pct = p.mv / A * 100; });
   P.sort((a, b) => (b.mv ?? -1) - (a.mv ?? -1));
@@ -2250,7 +2281,7 @@ function posHtml() {
   const sum = (l, k) => l.reduce((a, p) => a + p[k], 0), days = P.filter(p => p.px && !p.px.m).map(p => p.px.d).sort(), act = P.filter(p => p.t.cls !== "fund"), lng = P.filter(p => p.t.cls === "fund");
   const kv = (k, v, x = "") => `<div><div class="k">${k}</div><div class="v">${v}</div><div class="small muted">${x}</div></div>`, sg = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
   const row = p => { const t = p.t, u = curU(t.cur), big = t.cls !== "fund" && p.pct > C.maxPosPct, tot = t.entryQty;
-    return `<tr data-pos="${t.id}"><td class="pos-s"><button class="lnk" data-pos-open="${t.id}">${esc(t.symbol)}</button>${t.cls === "fund" ? ' <span class="badge">長線</span>' : ""}${t.dir < 0 ? ' <span class="badge">做空</span>' : ""}<div class="small muted">${esc(t.account)}</div></td>
+    return `<tr data-pos="${t.id}"><td class="pos-s"><button class="lnk ${p.ok ? "pos-ok" : ""}" data-pos-open="${t.id}">${esc(t.symbol)}</button><span class="small pos-okt" ${p.ok ? "" : "hidden"}>已保本</span>${t.cls === "fund" ? ' <span class="badge">長線</span>' : ""}${t.dir < 0 ? ' <span class="badge">做空</span>' : ""}<div class="small muted">${esc(t.account)}</div></td>
       <td class="pos-l" data-l="買入紀錄"><div>${posLots(t).map(l => `<div class="pos-lot" data-lot="${l.d}"><span>${l.d.slice(0, 4) === nyToday().slice(0, 4) ? sl(l.d) : l.d.replace(/-/g, "/")}</span><span>${+l.q.toFixed(4)} 股</span><span>${u}${pxNum(l.p)}</span></div>`).join("")}</div></td>
       <td class="r" data-l="現有持股"><div>${+p.rem.toFixed(4)} 股<div class="small muted">平均 ${u}${pxNum(p.cost)}</div></div></td>
       <td class="r" data-l="現價"><div>${p.auto ? `${u}${pxNum(p.px.p)}<div class="small muted">${sl(p.px.d)}</div>` : `<input class="inp pos-in" data-pos-px="${t.id}" inputmode="decimal" autocomplete="off" placeholder="輸入現價" aria-label="${esc(t.symbol)} 現價" value="${p.man ? esc(String(p.man.p)) : ""}"><div class="small muted">${p.man ? `${u} 手動 ${sl(p.man.at)}` : u}</div>`}</div></td>
@@ -2262,7 +2293,7 @@ function posHtml() {
   /* 主動交易和長線倉位用同一個版面，各自計合計 */
   const part = (L, lt) => {
     const priced = L.filter(p => p.px), no = L.length - priced.length, ns = L.filter(p => !p.stop && p.t.cls !== "fund").length, got = L.filter(p => p.t.exitQty > 0), unT = priced.length ? sum(priced, "un") / sum(priced, "cb") * 100 : 0, left = no ? `未計 ${no} 個沒有現價的持倉` : "";
-    return `${worstHtml(L, A, R1, lt)}<div class="mini-stats pos-sum">${kv("持倉", L.length + " 個", ns ? `<span class="loss">${ns} 個未設止蝕價</span>` : L.some(p => !p.stop) ? "長線倉位不要求止蝕價" : "全部已設止蝕價")}${kv(lt ? "市值" : "組合總值", priced.length ? fmt$(sum(priced, "mv")) : "—", left || (lt ? "" : "主動交易現時市值"))}${kv("未實現盈虧", priced.length ? `<span class="${plClass(unT)}">${sg(unT)}</span>` : "—", left || "佔持倉總成本")}${kv("已實現盈虧（已賣部分）", got.length ? `<span class="${plClass(sum(got, "got"))}">${fmt$(sum(got, "got"))}</span>` : "—", got.length ? `${got.length} 個持倉曾部分賣出` : "")}</div>
+    return `${lt ? worstHtml(L, R1) : riskHtml(riskNow(P), R1)}<div class="mini-stats pos-sum">${kv("持倉", L.length + " 個", ns ? `<span class="loss">${ns} 個未設止蝕價</span>` : L.some(p => !p.stop) ? "長線倉位不要求止蝕價" : "全部已設止蝕價")}${kv(lt ? "市值" : "組合總值", priced.length ? fmt$(sum(priced, "mv")) : "—", left || (lt ? "" : "主動交易現時市值"))}${kv("未實現盈虧", priced.length ? `<span class="${plClass(unT)}">${sg(unT)}</span>` : "—", left || "佔持倉總成本")}${kv("已實現盈虧（已賣部分）", got.length ? `<span class="${plClass(sum(got, "got"))}">${fmt$(sum(got, "got"))}</span>` : "—", got.length ? `${got.length} 個持倉曾部分賣出` : "")}</div>
     <div class="tbl-wrap"><table class="tbl pos-tbl"><thead><tr><th>代碼</th><th>買入日／股數／成交價</th><th class="r">現有持股</th><th class="r">現價</th><th class="r">${lt ? "市值" : "佔組合"}</th><th class="r">未實現盈虧</th><th class="r">止蝕價</th><th class="r">到止蝕價的盈虧</th><th class="r">已實現盈虧</th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`; };
   return `<div class="card-h"><h3>持倉總覽</h3><span class="spacer"></span><span class="small muted" role="status">${posBusy || posMsg || (days.length ? `股價日期 ${days[0] === days[days.length - 1] ? days[0].replace(/-/g, "/") : sl(days[0]) + " 至 " + sl(days[days.length - 1])}` : "")}</span><button class="btn sm" id="pos-up" ${posBusy ? "disabled" : ""}>${AutoReview.hasKey() ? "更新股價" : "輸入 Twelve Data key"}</button></div>
     <div class="card-b">${act.length ? part(act) : '<p class="t2" style="margin:0">沒有主動交易的持倉。</p>'}
@@ -2283,7 +2314,7 @@ function commitStop() {
   const n = document.createElement("div"); n.innerHTML = posHtml(); el.dataset.wait = 1;
   [".pos-worst", ".pos-sum"].forEach(k => { const b = $$(k, n); $$(k, el).forEach((e, i) => { if (b[i]) e.innerHTML = b[i].innerHTML; }); });
   const a = x.closest("tr"), b = $$("tr[data-pos]", n).find(e => e.dataset.pos === a.dataset.pos), q = 'td[data-l="到止蝕價的盈虧"]';
-  if (b) { $(q, a).innerHTML = $(q, b).innerHTML; const h = x.nextElementSibling, g = $("[data-pos-stop]", b).nextElementSibling; h.className = g.className; h.innerHTML = g.innerHTML; }
+  if (b) { const k = $(".pos-okt", b).hidden; $(".lnk", a).classList.toggle("pos-ok", !k); $(".pos-okt", a).hidden = k; $(q, a).innerHTML = $(q, b).innerHTML; const h = x.nextElementSibling, g = $("[data-pos-stop]", b).nextElementSibling; h.className = g.className; h.innerHTML = g.innerHTML; }
   paintStopSt();
 }
 function paintStopSt() {
