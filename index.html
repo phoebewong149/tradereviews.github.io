@@ -1352,7 +1352,7 @@ const Cloud = window.Cloud = (() => {
     setInterval(() => { if (user && document.visibilityState === "visible" && opened) pull(); }, 20000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && user) { pull(); if (opened) pub.load(); } });
     window.addEventListener("online", () => { if (user) { pull(); flush(); } });
-    window.addEventListener("beforeunload", e => { commitJournal(); if (user && opened && !leaving && waiting()) { flush(); e.preventDefault(); e.returnValue = ""; } });
+    window.addEventListener("beforeunload", e => { commitJournal(); commitStop(); if (user && opened && !leaving && waiting()) { flush(); e.preventDefault(); e.returnValue = ""; } });
   }
   /* 公開的交易員紀錄：所有登入的人都可以看；能否修改由資料庫權限決定，這裡的 can 只用來顯示按鈕 */
   const PT = "trader_log", PCOL = "id,d,kind,trader,sym,act,setup,entry,stop,reason,obs,note,src,created_at";
@@ -2256,7 +2256,7 @@ function posHtml() {
       <td class="r" data-l="現價"><div>${p.auto ? `${u}${pxNum(p.px.p)}<div class="small muted">${sl(p.px.d)}</div>` : `<input class="inp pos-in" data-pos-px="${t.id}" inputmode="decimal" autocomplete="off" placeholder="輸入現價" aria-label="${esc(t.symbol)} 現價" value="${p.man ? esc(String(p.man.p)) : ""}"><div class="small muted">${p.man ? `${u} 手動 ${sl(p.man.at)}` : u}</div>`}</div></td>
       <td class="r" data-l="${t.cls === "fund" ? "市值" : "佔組合"}"><div>${p.px && t.cls === "fund" ? fmt$(p.mv) : p.px ? `<b class="${big ? "loss" : ""}">${p.pct.toFixed(1)}%</b><div class="small muted">${fmt$(p.mv)}</div>${big ? `<div class="small loss">超過 ${C.maxPosPct}% 上限</div>` : ""}` : "—"}</div></td>
       <td class="r" data-l="未實現盈虧"><div>${p.px ? `<b class="${plClass(p.un)}">${sg(p.ret)}</b>` : "—"}</div></td>
-      <td class="r" data-l="止蝕價"><div><input class="inp pos-in ${p.stop || t.cls === "fund" ? "" : "pos-no"}" data-pos-stop="${t.id}" inputmode="decimal" autocomplete="off" placeholder="未設定" aria-label="${esc(t.symbol)} 止蝕價" value="${p.stop || ""}"><div class="small ${p.hit ? "loss" : "muted"}">${!p.stop ? "" : p.hit ? "現價已穿止蝕價" : p.dist === null ? "" : `距現價 ${sg(p.dist)}`}</div></div></td>
+      <td class="r" data-l="止蝕價"><div><input class="inp pos-in ${p.stop || t.cls === "fund" ? "" : "pos-no"}" data-pos-stop="${t.id}" inputmode="decimal" autocomplete="off" placeholder="未設定" aria-label="${esc(t.symbol)} 止蝕價" value="${p.stop || ""}"><div class="small ${p.hit ? "loss" : "muted"}">${!p.stop ? "" : p.hit ? "現價已穿止蝕價" : p.dist === null ? "" : `距現價 ${sg(p.dist)}`}</div><div class="small pos-st" data-pos-st="${t.id}" role="status"></div></div></td>
       <td class="r" data-l="到止蝕價的盈虧"><div>${p.stop ? `<span class="${plClass(p.sv)}">${fmt$(p.sv)}</span><div class="small muted">${fmtR(p.sv / R1)}</div>` : "—"}</div></td>
       <td class="r" data-l="已實現盈虧"><div>${t.exitQty > 0 ? `<b class="${plClass(p.got)}">${fmt$(p.got)}</b><div class="small muted">已賣 ${+t.exitQty.toFixed(4)}／${+tot.toFixed(4)} 股</div>` : '<span class="muted">未賣出</span>'}</div></td></tr>`; };
   /* 主動交易和長線倉位用同一個版面，各自計合計 */
@@ -2270,15 +2270,48 @@ function posHtml() {
     <div class="small muted pos-note">佔組合 = 市值 ÷ 組合總值 ${A > 0 ? fmt$(A) : "—"}。組合總值是主動交易持股的現時市值，不計長線倉位和現金${noPx ? `，<b>未計 ${noPx} 個沒有現價的持倉</b>` : ""}。盈虧已扣已付費用。</div>
     <div class="small muted pos-note">同一日買入合併為一批，顯示當日平均成交價（未計佣金）。批次是買入時的股數，之後賣出不會扣減；現有持股和平均成本已計入賣出和佣金。</div>${note}</div>`;
 }
+/* 止蝕價自動儲存：停止輸入 1 秒後儲存；清空要按 Enter 或點其他地方才生效，避免改數字中途誤刪 */
+let stopTimer = 0, stopEdit = null, stopSaved = null;
+const priceNum = x => { const v = x.value.trim().replace(/USD|HKD|[$,\s]/gi, ""); return v === "" ? 0 : +v; };
+function commitStop() {
+  clearTimeout(stopTimer); const x = stopEdit; stopEdit = null; if (!x) return;
+  const v = priceNum(x), p = openPositions().find(o => o.t.id === x.dataset.posStop); if (!p || !(v > 0) || !isFinite(v)) return;
+  if (v !== p.stop) { saveAnn(p.t, { cs: v }, true); stopSaved = { id: p.t.id, d: p.t.date }; }
+  x.defaultValue = String(v); x.classList.remove("pos-no");
+  /* 游標仍在格內：只更新其他數字，不重畫輸入格 */
+  const el = $("#pos-card"); if (!el || !el.contains(x)) return;
+  const n = document.createElement("div"); n.innerHTML = posHtml(); el.dataset.wait = 1;
+  [".pos-worst", ".pos-sum"].forEach(k => { const b = $$(k, n); $$(k, el).forEach((e, i) => { if (b[i]) e.innerHTML = b[i].innerHTML; }); });
+  const a = x.closest("tr"), b = $$("tr[data-pos]", n).find(e => e.dataset.pos === a.dataset.pos), q = 'td[data-l="到止蝕價的盈虧"]';
+  if (b) { $(q, a).innerHTML = $(q, b).innerHTML; const h = x.nextElementSibling, g = $("[data-pos-stop]", b).nextElementSibling; h.className = g.className; h.innerHTML = g.innerHTML; }
+  paintStopSt();
+}
+function paintStopSt() {
+  $$("[data-pos-st]").forEach(e => {
+    let t = "", c = "";
+    if (stopEdit && stopEdit.dataset.posStop === e.dataset.posSt) t = stopEdit.value.trim() ? "輸入中…" : "按 Enter 清除";
+    else if (stopSaved && stopSaved.id === e.dataset.posSt) [t, c] = !Cloud.user ? ["已自動儲存", "var(--win-strong)"] : Cloud.has("day:" + stopSaved.d) ? ["已自動儲存到雲端", "var(--win-strong)"] : Cloud.info.status === "err" ? ["未能上載，會自動重試", "var(--loss-strong)"] : ["已儲存，上載中…", ""];
+    if (e.textContent !== t) e.textContent = t; e.style.color = c;
+  });
+}
+window.addEventListener("cloudstatus", paintStopSt);
+window.addEventListener("pagehide", commitStop);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") commitStop(); });
 function paintPos() {
   const el = $("#pos-card"); if (!el) return;
   if (el.contains(document.activeElement) && document.activeElement.tagName === "INPUT") { el.dataset.wait = 1; return; }   // 正在輸入：寫完才重畫
-  delete el.dataset.wait; el.innerHTML = posHtml();
-  const num = x => { const v = x.value.trim().replace(/USD|HKD|[$,\s]/gi, ""); return v === "" ? 0 : +v; };
-  const save = (x, id, mk, msg) => { const v = num(x), p = openPositions().find(o => o.t.id === id); if (!(v >= 0) || !isFinite(v)) { UI.toast("請輸入正確的價格（數字）"); x.value = x.defaultValue; return; } if (!p) return; saveAnn(p.t, mk(v), true); UI.toast(v ? msg : "已清除"); setTimeout(paintPos, 0); };
-  $$("[data-pos-stop]", el).forEach(x => x.onchange = () => save(x, x.dataset.posStop, v => ({ cs: v }), "已儲存止蝕價"));
+  delete el.dataset.wait; el.innerHTML = posHtml(); paintStopSt();
+  const save = (x, id, mk, msg) => { const v = priceNum(x), p = openPositions().find(o => o.t.id === id); if (!(v >= 0) || !isFinite(v)) { UI.toast("請輸入正確的價格（數字）"); x.value = x.defaultValue; return; } if (!p) return; saveAnn(p.t, mk(v), true); UI.toast(v ? msg : "已清除"); setTimeout(paintPos, 0); };
+  $$("[data-pos-stop]", el).forEach(x => {
+    x.oninput = () => { stopEdit = x; clearTimeout(stopTimer); stopTimer = setTimeout(commitStop, 1000); paintStopSt(); };
+    x.onchange = () => {   // 按 Enter 或離開格：立即儲存
+      clearTimeout(stopTimer); stopEdit = null; const v = priceNum(x), p = openPositions().find(o => o.t.id === x.dataset.posStop);
+      if (p && v === p.stop) { setTimeout(paintPos, 0); return; }
+      stopSaved = p && v > 0 && isFinite(v) ? { id: p.t.id, d: p.t.date } : null; save(x, x.dataset.posStop, v => ({ cs: v }), "已儲存止蝕價"); paintStopSt();
+    };
+  });
   $$("[data-pos-px]", el).forEach(x => x.onchange = () => save(x, x.dataset.posPx, v => ({ px: v ? { p: v, at: nyToday() } : null }), "已儲存現價"));
-  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter") x.blur(); }; });
+  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (stopEdit === x) { clearTimeout(stopTimer); stopEdit = null; paintStopSt(); } if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter") x.blur(); }; });
   $$("[data-pos-open]", el).forEach(b => b.onclick = () => openTrade(b.dataset.posOpen, $$("[data-pos-open]", b.closest("table")).map(x => x.dataset.posOpen)));
   const lt = $("#pos-lt", el); if (lt) lt.onclick = () => { posLong = !posLong; paintPos(); $("#pos-lt").focus({ preventScroll: true }); };
   const u = $("#pos-up", el); if (u) u.onclick = () => AutoReview.hasKey() ? loadPosPx(true) : AutoReview.openSettings(true);
@@ -3457,7 +3490,7 @@ function boot() {
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-rep-unit]"); if (!b) return; App.repUnit = b.dataset.repUnit; try { localStorage.setItem("tj.repUnit", App.repUnit); } catch {} render(); });
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-kpi-unit]"); if (!b) return; App.kpiUnit = b.dataset.kpiUnit; try { localStorage.setItem("tj.kpiUnit", App.kpiUnit); } catch {} render(); });
   document.addEventListener("paste", e => App._pasteHandler && App._pasteHandler(e));
-  document.addEventListener("focusout", () => { if (App.fillsDirty) { App.fillsDirty = false; setTimeout(() => { if (document.activeElement && document.activeElement.matches("textarea[data-j],.ev-box input,.ev-box select")) { App.fillsDirty = true; return; } recompute(); }, 0); } });
+  document.addEventListener("focusout", () => { if (App.fillsDirty) { App.fillsDirty = false; setTimeout(() => { if (document.activeElement && document.activeElement.matches("textarea[data-j],.pos-in,.ev-box input,.ev-box select")) { App.fillsDirty = true; return; } recompute(); }, 0); } });
   const h = (location.hash || "").replace("#", ""); routeTo(h);
   Store.init(kind => {
     $("#loading") && $("#loading").remove();
@@ -3465,7 +3498,7 @@ function boot() {
     if (kind === "notes" && document.activeElement && document.activeElement.id && document.activeElement.id.startsWith("nb-")) return;
     const ae = document.activeElement;
     if ((kind === "days" || kind === "settings") && ae && (ae.tagName === "TEXTAREA" || (ae.classList && ae.classList.contains("rule-inp")))) { App.fillsDirty = true; return; }
-    if (ae && ae.matches && ae.matches("textarea[data-j]")) { App.fillsDirty = true; return; }   // 正在寫日誌：等寫完才重畫
+    if (ae && ae.matches && ae.matches("textarea[data-j],.pos-in")) { App.fillsDirty = true; return; }   // 正在寫日誌：等寫完才重畫
     recompute();
   }).then(() => Cloud.start());
   if (Cloud.enabled) {
