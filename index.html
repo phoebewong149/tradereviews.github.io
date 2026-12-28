@@ -2225,14 +2225,21 @@ function posLots(t) {
   const g = {}; t.fills.filter(f => f.side === (t.dir > 0 ? "B" : "S")).forEach(f => { const d = f.t.slice(0, 10), o = g[d] = g[d] || { d, q: 0, n: 0 }; o.q += f.q; o.n += f.q * f.p; });
   return Object.values(g).sort((a, b) => a.d < b.d ? -1 : 1).map(o => ({ d: o.d, q: o.q, p: o.n / o.q }));
 }
+/* 由現價跌到止蝕價的回撤：已穿止蝕價的當作 0，沒有現價的不計 */
+function worstDd(st, A) {
+  const l = st.filter(p => p.px), v = l.reduce((a, p) => a + Math.min(0, p.sv - p.un), 0); if (!l.length || !(A > 0)) return "";
+  return `<div>由現價計，組合回撤：<b class="${plClass(v)}">${pctTxt(v / A)}</b>（${fmt$(v)}）${l.length < st.length ? `，未計 ${st.length - l.length} 個沒有現價的持倉` : ""}。</div>`;
+}
 function posHtml() {
-  const C = AutoReview.cfg(), A = +C.account > 0 ? +C.account : 20000, R1 = Core.oneR(settings()), P = openPositions(), sl = d => d.slice(5, 10).replace("-", "/");
+  const C = AutoReview.cfg(), R1 = Core.oneR(settings()), P = openPositions(), sl = d => d.slice(5, 10).replace("-", "/");
   P.forEach(p => {
     const q = posQ[p.t.symbol], f = q && (q.f[p.t.id] ?? 1), auto = q && q.c > 0 && f > 0 ? { p: q.c * f, d: q.d } : null;
     p.auto = !!auto; p.px = auto || (p.man ? { p: +p.man.p, d: p.man.at, m: 1 } : null);
-    if (p.px) { p.mv = Math.abs(p.rem * p.px.p * p.pv); p.un = p.at(p.px.p); p.pct = p.mv / A * 100; p.cb = Math.abs(p.rem * p.cost * p.pv); p.ret = p.un / p.cb * 100; }
+    if (p.px) { p.mv = Math.abs(p.rem * p.px.p * p.pv); p.un = p.at(p.px.p); p.cb = Math.abs(p.rem * p.cost * p.pv); p.ret = p.un / p.cb * 100; }
     if (p.stop) { p.sv = p.at(p.stop); p.dist = p.px ? (p.stop / p.px.p - 1) * 100 : null; p.hit = p.px && (p.t.dir > 0 ? p.stop >= p.px.p : p.stop <= p.px.p); }
   });
+  /* 組合總值＝全部持股（主動和長線）的現時市值，隨股價變動；1R 仍用「設定」的組合總值 */
+  const A = P.reduce((x, p) => x + (p.mv || 0), 0), noPx = P.filter(p => !p.px).length; P.forEach(p => { if (p.px) p.pct = p.mv / A * 100; });
   P.sort((a, b) => (b.mv ?? -1) - (a.mv ?? -1));
   const by = {}; App.fills.forEach(f => { if (!(by[f.a] >= f.t)) by[f.a] = f.t; });
   const cover = Object.entries(by).map(([a, t]) => `${esc(a)} 至 ${t.slice(0, 10).replace(/-/g, "/")}`).join("；");
@@ -2254,12 +2261,12 @@ function posHtml() {
   /* 主動交易和長線倉位用同一個版面，各自計合計 */
   const part = L => {
     const priced = L.filter(p => p.px), no = L.length - priced.length, st = L.filter(p => p.stop), ns = L.filter(p => !p.stop && p.t.cls !== "fund").length, pctT = sum(priced, "pct"), got = L.filter(p => p.t.exitQty > 0), unT = priced.length ? sum(priced, "un") / sum(priced, "cb") * 100 : 0, left = no ? `未計 ${no} 個沒有現價的持倉` : "";
-    return `${st.length ? `<div class="pos-worst">如果全部跌到止蝕價：<b class="${plClass(sum(st, "sv"))}">${fmt$(sum(st, "sv"))}</b>（${fmtR(sum(st, "sv") / R1)}）${L.length > st.length ? `，未計 ${L.length - st.length} 個未設止蝕價的持倉` : ""}。<span class="small muted">未計跳空和滑價。</span></div>` : ""}<div class="mini-stats pos-sum">${kv("持倉", L.length + " 個", ns ? `<span class="loss">${ns} 個未設止蝕價</span>` : L.some(p => !p.stop) ? "長線倉位不要求止蝕價" : "全部已設止蝕價")}${kv("佔組合", priced.length ? pctT.toFixed(1) + "%" : "—", priced.length ? `市值 ${fmt$(sum(priced, "mv"))}` : left)}${kv("未實現盈虧", priced.length ? `<span class="${plClass(unT)}">${sg(unT)}</span>` : "—", left || "佔持倉總成本")}${kv("已實現盈虧（已賣部分）", got.length ? `<span class="${plClass(sum(got, "got"))}">${fmt$(sum(got, "got"))}</span>` : "—", got.length ? `${got.length} 個持倉曾部分賣出` : "")}</div>
+    return `${st.length ? `<div class="pos-worst">如果全部跌到止蝕價：<b class="${plClass(sum(st, "sv"))}">${fmt$(sum(st, "sv"))}</b>（${fmtR(sum(st, "sv") / R1)}${A > 0 ? `，佔組合 ${pctTxt(sum(st, "sv") / A)}` : ""}）${L.length > st.length ? `，未計 ${L.length - st.length} 個未設止蝕價的持倉` : ""}。${worstDd(st, A)}<span class="small muted">未計跳空和滑價。</span></div>` : ""}<div class="mini-stats pos-sum">${kv("持倉", L.length + " 個", ns ? `<span class="loss">${ns} 個未設止蝕價</span>` : L.some(p => !p.stop) ? "長線倉位不要求止蝕價" : "全部已設止蝕價")}${kv("佔組合", priced.length ? pctT.toFixed(1) + "%" : "—", priced.length ? `市值 ${fmt$(sum(priced, "mv"))}` : left)}${kv("未實現盈虧", priced.length ? `<span class="${plClass(unT)}">${sg(unT)}</span>` : "—", left || "佔持倉總成本")}${kv("已實現盈虧（已賣部分）", got.length ? `<span class="${plClass(sum(got, "got"))}">${fmt$(sum(got, "got"))}</span>` : "—", got.length ? `${got.length} 個持倉曾部分賣出` : "")}</div>
     <div class="tbl-wrap"><table class="tbl pos-tbl"><thead><tr><th>代碼</th><th>買入日／股數／成交價</th><th class="r">現有持股</th><th class="r">現價</th><th class="r">佔組合</th><th class="r">未實現盈虧</th><th class="r">止蝕價</th><th class="r">到止蝕價的盈虧</th><th class="r">已實現盈虧</th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`; };
   return `<div class="card-h"><h3>持倉總覽</h3><span class="spacer"></span><span class="small muted" role="status">${posBusy || posMsg || (days.length ? `股價日期 ${days[0] === days[days.length - 1] ? days[0].replace(/-/g, "/") : sl(days[0]) + " 至 " + sl(days[days.length - 1])}` : "")}</span><button class="btn sm" id="pos-up" ${posBusy ? "disabled" : ""}>${AutoReview.hasKey() ? "更新股價" : "輸入 Twelve Data key"}</button></div>
     <div class="card-b">${act.length ? part(act) : '<p class="t2" style="margin:0">沒有主動交易的持倉。</p>'}
     ${lng.length ? `<div class="pos-lg"><button type="button" class="btn sm" id="pos-lt" aria-expanded="${posLong}" aria-controls="pos-ll">${posLong ? "收起" : "展開"}長線倉位（${lng.length} 個）</button><div id="pos-ll" ${posLong ? "" : "hidden"}>${part(lng)}</div></div>` : ""}
-    <div class="small muted pos-note">佔組合 = 市值 ÷ 設定的組合總值 ${fmt$(A)}。${pctT > 100 ? `<b>連長線倉位合計 ${pctT.toFixed(1)}%，超過 100%，即用了孖展，或設定的組合總值低於實際。</b>` : ""}盈虧已扣已付費用。</div>
+    <div class="small muted pos-note">佔組合 = 市值 ÷ 組合總值 ${A > 0 ? fmt$(A) : "—"}。組合總值是全部持股的現時市值（包括長線倉位，不包括現金）${noPx ? `，<b>未計 ${noPx} 個沒有現價的持倉</b>` : ""}。盈虧已扣已付費用。</div>
     <div class="small muted pos-note">同一日買入合併為一批，顯示當日平均成交價（未計佣金）。批次是買入時的股數，之後賣出不會扣減；現有持股和平均成本已計入賣出和佣金。</div>${note}</div>`;
 }
 function paintPos() {
@@ -3045,7 +3052,7 @@ function pageProgress(c, banner) {
 function pageConfig(c) {
   const st = settings();
   c.innerHTML = `<div class="card" id="cloud-card" style="margin-bottom:18px"></div><div class="grid g-2">
-    <div style="display:flex;flex-direction:column;gap:18px"><div class="card" id="r-card"><div class="card-h"><h3>1R 風險單位</h3></div><div class="card-b"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end"><label class="f">組合總值（USD$）<input class="inp" id="cfg-pf" inputmode="decimal" style="width:150px" value="${esc(AutoReview.cfg().account)}"></label><label class="f">1R 佔組合（%）<input class="inp" id="cfg-rp" inputmode="decimal" style="width:110px" value="${esc(AutoReview.cfg().rPct)}"></label><b id="cfg-1r" style="padding-bottom:9px">1R = ${fmt$(Core.oneR(st))}</b></div><p class="small muted" style="margin:10px 0 0">適用於所有交易。R = 淨盈虧 ÷ 1R。改組合總值會重算全部交易，包括以前的。</p></div></div>
+    <div style="display:flex;flex-direction:column;gap:18px"><div class="card" id="r-card"><div class="card-h"><h3>1R 風險單位</h3></div><div class="card-b"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end"><label class="f">組合總值（USD$）<input class="inp" id="cfg-pf" inputmode="decimal" style="width:150px" value="${esc(AutoReview.cfg().account)}"></label><label class="f">1R 佔組合（%）<input class="inp" id="cfg-rp" inputmode="decimal" style="width:110px" value="${esc(AutoReview.cfg().rPct)}"></label><b id="cfg-1r" style="padding-bottom:9px">1R = ${fmt$(Core.oneR(st))}</b></div><p class="small muted" style="margin:10px 0 0">適用於所有交易。R = 淨盈虧 ÷ 1R。改組合總值會重算全部交易，包括以前的。今日日誌的「佔組合」不用這個數字，會用全部持股的現時市值。</p></div></div>
     <div class="card"><div class="card-h"><h3>Your data</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">
       <div class="t2 small">${Cloud.user ? "資料已同步到雲端帳戶。仍建議定期匯出備份，備份包括圖片和原始檔案。" : Store.mode === "idb" ? "Your journal is saved privately in this browser — nothing is uploaded anywhere. Export a backup regularly (it includes your screenshots), and use it to move your journal to another computer." : "Storage isn't available here — data will be lost when you close the page. Export a backup."}
       ${App.fills.length} executions · ${App.allTrades.length} trades · ${Object.keys(Store.state.days).length} days</div>
