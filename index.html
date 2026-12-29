@@ -2213,12 +2213,18 @@ function calcOut() {
   return `<div class="pc-top${slp > 3 ? " pc-hi" : slp < 1.5 ? " pc-lo" : ""}"><span class="t2">止蝕幅度 SL %</span><b>${slp.toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
     <table class="pc-t"><thead><tr><th>組合風險</th>${CALC_RISK.map(p => `<th>${p}%</th>`).join("")}</tr></thead><tbody>${L.map(([l, f]) => `<tr><td>${l}</td>${R.map(x => `<td>${f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     <div class="pc-c">${R.map((x, i) => `<div><h4>組合風險 ${CALC_RISK[i]}%</h4>${L.map(([l, f]) => `<p><span>${l}</span><b>${f(x)}</b></p>`).join("")}</div>`).join("")}</div>
-    ${K ? `<div class="pc-k${K.torHi ? " hi" : ""}">現時 Total Open Risk <b>${p2(K.pc(K.tor))}</b>（${m(K.tor, false)}），上限 <b>${K.cap}%</b>${K.torHi ? "，已超出，不開新倉" : `，尚餘 ${p2(K.cap - K.pc(K.tor))}`}<small>${capWhy(K)}。以「設定」的組合總值 ${m(K.acct, false)} 計。${K.noStop ? `未計 ${K.noStop} 個未設止蝕價的持倉。` : ""}只計主動交易。</small></div>` : ""}
+    ${K ? `<div class="pc-k${K.torHi || K.heatHi ? " hi" : ""}">現時 Total Open Risk <b>${p2(K.pc(K.tor))}</b>（${m(K.tor, false)}），上限 <b>${K.cap}%</b>${K.torHi ? "，已超出，不開新倉" : `，尚餘 ${p2(K.cap - K.pc(K.tor))}`}<br>${K.priced ? `現時 Portfolio Heat <b>${p2(K.pc(K.heat))}</b>（${m(K.heat, false)}），上限 <b>${HEAT_CAP}%</b>${K.heatHi ? "，已超出，暫停新倉" : `，尚餘 ${p2(HEAT_CAP - K.pc(K.heat))}`}` : K.noPx ? "Portfolio Heat 未有股價，請先打開「今日日誌」" : ""}<small>${capWhy(K)}。以「設定」的組合總值 ${m(K.acct, false)} 計。${K.noStop ? `未計 ${K.noStop} 個未設止蝕價的持倉。` : ""}${K.priced && K.noPx ? `Portfolio Heat 未計 ${K.noPx} 個沒有現價的持倉。` : ""}只計主動交易。</small></div>` : ""}
     <div class="small muted">股數向下取整，所以實際止蝕金額不會超過上限。未計佣金和跳空。${hk ? "港股要再按每手股數向下調整；匯率 1 美元 = 7.8 港元。" : ""}</div>`;
 }
 function openCalc() {
   if (!calcIn.a) calcIn.a = String(CALC_ACCT);
   calcRisk = riskNow();
+  /* 未打開過「今日日誌」時，先讀已儲存的股價，否則 Portfolio Heat 會偏低 */
+  (async () => {
+    const ts = openPositions().map(p => p.t), need = [...new Set(ts.filter(t => (!t.cur || t.cur === "USD") && !posQ[t.symbol] && AutoReview.priceable(t.symbol)).map(t => t.symbol))];
+    for (const x of need) { const q = await AutoReview.lastPx(x, ts.filter(t => t.symbol === x)); if (q && !posQ[x]) posQ[x] = q; }
+    if (need.length) { calcRisk = riskNow(); const o = $("#pc-out"); if (o) o.innerHTML = calcOut(); }
+  })().catch(() => {});
   const f = (k, l, p) => `<label class="f">${l}<input class="inp" inputmode="decimal" autocomplete="off" data-pc="${k}" value="${esc(calcIn[k])}" placeholder="${p}"></label>`;
   openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("a", "組合總值（USD$）", "30000")}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
   $$("[data-pc]").forEach(x => x.oninput = () => { calcIn[x.dataset.pc] = x.value; $("#pc-out").innerHTML = calcOut(); });
@@ -2241,7 +2247,7 @@ function posCalc() {
   return P;
 }
 /* 開倉風險上限：只計主動交易，百分比全部除以「設定」的組合總值（固定數）。
-   Total Open Risk 超過 5%（近 3 個月已實現虧損時 3%）＝不開新倉；Portfolio Heat 超過 6%＝看本金風險和利潤回吐哪部分較大：「先減本金風險」或「留意利潤回吐」 */
+   Total Open Risk 超過 5%（近 3 個月已實現虧損時 3%）＝不開新倉；Portfolio Heat 超過 6%＝暫停新倉（不要求減倉），再看本金風險和利潤回吐哪部分較大：「先減本金風險」或「留意利潤回吐」 */
 const TOR_CAP = 5, TOR_LOSS = 3, HEAT_CAP = 6;
 function riskNow(P = posCalc()) {
   const acct = portOf(), L = P.filter(p => p.t.cls !== "fund"), st = L.filter(p => p.stop), hp = st.filter(p => p.px), add = (a, f) => a.reduce((x, p) => x + f(p), 0), pc = v => v / acct * 100, D = nyToday();
@@ -2252,19 +2258,20 @@ function riskNow(P = posCalc()) {
     lossy = q3 < -.005, cap = lossy ? TOR_LOSS : TOR_CAP, over = v => pc(v) > cap + 1e-9;
   const hp1 = p => Math.max(0, p.un - p.sv), tp1 = p => Math.max(0, -p.sv), top = (a, f) => a.map(p => [p.t.symbol, f(p)]).filter(x => x[1] > .005).sort((x, y) => y[1] - x[1]).slice(0, 3);
   const top3 = { heat: top(hp, hp1), tor: top(st, tp1), win: top(hp, p => hp1(p) - Math.min(hp1(p), tp1(p))) };   // 各項風險最大的三隻持倉
-  return { top3, acct, tor, heat, hCap, hWin: heat - hCap, q3, from, lossy, cap, pc, over, torHi: over(tor), heatHi: pc(heat) > HEAT_CAP + 1e-9, noStop: L.length - st.length, noPx: st.length - hp.length, open: st.filter(p => !p.ok).length };
+  return { top3, acct, tor, heat, hCap, hWin: heat - hCap, q3, from, lossy, cap, pc, over, torHi: over(tor), heatHi: pc(heat) > HEAT_CAP + 1e-9, noStop: L.length - st.length, noPx: st.length - hp.length, priced: hp.length, open: st.filter(p => !p.ok).length };
 }
 const p2 = v => (v + 1e-9).toFixed(2).replace(/^-0\.00$/, "0.00") + "%";
 const capWhy = K => K.lossy ? `近 3 個月已實現虧損，上限 ${TOR_LOSS}%` : `近 3 個月沒有已實現虧損，上限 ${TOR_CAP}%`;
 /* 每個風險數字旁的「i」：現況、佔最多的持倉、建議行動（規則來自 Setup Playbook） */
 function riskTip(k, K, R1) {
-  const win = K.hWin >= K.hCap, cap = k === "heat" ? HEAT_CAP : K.cap, v = k === "heat" ? K.heat : K.tor, hi = k === "heat" ? K.heatHi : k === "tor" ? K.torHi : K.heatHi && win, gap = v - cap / 100 * K.acct, n = Math.floor(-gap / R1 + 1e-6);
-  const now = k === "win" ? (hi ? "Portfolio Heat 超過 6%，而且浮盈回吐是較大的部分。" : "沒有上限。贏家升得越多，這個數字自然越大。") : hi ? `超出上限 ${fmt$(gap)}。最少要減少這個金額，才回到 ${cap}% 或以下。` : k === "tor" ? `未超過上限，還有 ${fmt$(-gap)} 空間，${n > 0 ? `即最多 ${n} 注 1R 新倉` : "不足一注 1R 新倉"}。` : `未超過上限，還有 ${fmt$(-gap)} 空間。`, mix = k === "heat" && v > 0 ? `其中本金風險 ${p2(K.pc(K.hCap))}，浮盈回吐 ${p2(K.pc(K.hWin))}。` : "";
+  const win = K.hWin >= K.hCap, cap = k === "heat" ? HEAT_CAP : K.cap, v = k === "heat" ? K.heat : K.tor, hi = k === "heat" ? K.heatHi : k === "tor" ? K.torHi : K.heatHi && win, gap = v - cap / 100 * K.acct, n = Math.floor(Math.min(-gap, HEAT_CAP / 100 * K.acct - K.heat) / R1 + 1e-6);   // 新倉會同時推高兩個數字，取較小的空間
+  const now = k === "win" ? (hi ? "Portfolio Heat 超過 6%，而且浮盈回吐是較大的部分。" : "沒有上限。贏家升得越多，這個數字自然越大。") : hi ? `超出上限 ${fmt$(gap)}。最少要減少這個金額，才回到 ${cap}% 或以下。` : k === "tor" ? `未超過上限，還有 ${fmt$(-gap)} 空間。${K.heatHi ? "但 Portfolio Heat 已超過 6%，暫停新倉。" : n > 0 ? `連同 Portfolio Heat 一起計，最多可開 ${n} 注 1R 新倉。` : "連同 Portfolio Heat 一起計，不足一注 1R 新倉。"}` : `未超過上限，還有 ${fmt$(-gap)} 空間。`, mix = k === "heat" && v > 0 ? `其中本金風險 ${p2(K.pc(K.hCap))}，浮盈回吐 ${p2(K.pc(K.hWin))}。` : "";
+  const weak = "<b>先檢查弱股，和最近加注後沒有跟進的倉位。</b>別先減走勢最好的贏家。", up = "<b>新支持位已升至成本價以上：</b>按走勢上移止蝕，不必停在成本價。", keep = "<b>成本價仍高於技術止蝕位：</b>保留原定止蝕。承受不了這段回撤，就減少股數。", force = "不要為了消除紅字，強行把止蝕推到成本價。";
   const act = {
-    heat: [win ? "<b>浮盈回吐較大：</b>上移止蝕價或分批止賺。" : "<b>本金風險較大：</b>減倉或收緊止蝕。", "先處理下面佔最多的持倉。", `如果 Total Open Risk 沒有變紅，仍可開新倉，但每注 1R 會令這個數字再升約 ${+(R1 / K.acct * 100).toFixed(2)}%。`],
-    tor: ["<b>不開新倉，也不加倉。</b>", "先減佔最多的持倉，或減走最弱的一隻。", "止蝕價只在有理由時上移，例如新的 swing low 或均線。不要為了達標而收得太窄。", "不要下移止蝕價。"],
-    win: ["升 20% 或以上：先賣 20%，鎖定部分利潤。", "未保本而已有利潤：考慮把止蝕價移到成本價。", "其餘：用 10 EMA 作移動止蝕（波動市用 21 EMA），收市跌破才賣。", "單是這項變紅，不代表不可開新倉；開倉看 Total Open Risk。"] }[k], T = K.top3[k];
-  return `<div class="pw-tip" role="note"><p class="${hi ? "loss" : ""}"><b>${hi ? "現在是紅色：" : "現在："}</b>${now}${mix}</p><b>${hi ? "建議行動" : "如果變紅，可以這樣做"}</b><ol>${act.map(x => `<li>${x}</li>`).join("")}</ol>${T.length ? `<p class="pw-t3"><b>佔最多的持倉：</b>${T.map(([s, x]) => `${esc(String(s))} ${fmt$(x)}`).join("、")}</p>` : ""}</div>`;
+    heat: ["<b>暫停新倉，也不加倉。</b>現有持倉走勢仍健康，可以繼續持有，不要求減倉。", weak, up, keep, force],
+    tor: ["<b>不開新倉，也不加倉。</b>", weak, up, keep, "不要下移止蝕價，也不要為了消除紅字而收得太窄。"],
+    win: ["升 20% 或以上：先賣 20%，鎖定部分利潤。", up, keep, "其餘：收市跌破 10 EMA 才賣（波動市用 21 EMA）。", "這項變紅，代表 Portfolio Heat 已超過 6%：暫停新倉。"] }[k], T = K.top3[k];
+  return `<div class="pw-tip" role="note"><p class="${hi ? "loss" : ""}"><b>${hi ? "現在是紅色：" : "現在："}</b>${now}${mix}</p><b>${hi ? "建議行動" : "如果變紅，可以這樣做"}</b><ol>${act.map(x => `<li>${x}</li>`).join("")}</ol>${T.length ? `<p class="pw-t3"><b>佔最多的持倉（不代表要先減）：</b>${T.map(([s, x]) => `${esc(String(s))} ${fmt$(x)}`).join("、")}</p>` : ""}</div>`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest(".pw-i"), on = b && !b.parentElement.classList.contains("on");
@@ -2276,7 +2283,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") $$(".pw-l.on
 function riskHtml(K, R1) {
   const c = (n, h) => `<b class="${h ? "loss" : ""}">${n}</b>`, line = (en, zh, v, h, cap, k) => `<div class="pw-l"><button type="button" class="pw-i ${h ? "loss" : ""}" aria-expanded="false" aria-label="${en} 說明和建議行動">i</button>${riskTip(k, K, R1)}<span>${en}<small>${zh}</small></span><span>${c(fmt$(v), h)}（${(v / R1).toFixed(2)}R，佔本金 ${c(p2(K.pc(v)), h)}${cap ? `，上限 ${cap}%` : ""}）</span></div>`;
   const win = K.hWin >= K.hCap, a = K.pc(K.hCap).toFixed(2), b = (K.pc(K.heat).toFixed(2) - a).toFixed(2), part = (n, v, h) => `<span class="${h && K.heatHi ? "loss" : ""}">${n} <b>${v}%</b></span>`;
-  return `<div class="pos-worst">${K.torHi || K.heatHi ? `<div class="pw-al" role="alert">${[K.torHi && "不開新倉", K.heatHi && (win ? "留意利潤回吐" : "先減本金風險")].filter(Boolean).join("　｜　")}${K.heatHi ? `<small>${win ? "利潤回吐較大：考慮上移止蝕價或分批止賺。" : "本金風險較大：考慮減倉或收緊止蝕。"}</small>` : ""}</div>` : ""}
+  return `<div class="pos-worst">${K.torHi || K.heatHi ? `<div class="pw-al" role="alert">${[K.torHi ? "不開新倉" : "暫停新倉", K.heatHi && (win ? "留意利潤回吐" : "先減本金風險")].filter(Boolean).join("　｜　")}${K.heatHi ? `<small>${win ? "利潤回吐較大：考慮上移止蝕價或分批止賺。" : "本金風險較大：考慮減倉或收緊止蝕。"}${win && !K.torHi ? "現有持倉不要求減倉。" : ""}</small>` : ""}</div>` : ""}
     ${line("Portfolio Heat", "組合回撤：由現價跌到止蝕價", K.heat, K.heatHi, HEAT_CAP, "heat")}${K.heat > 0 ? `<div class="pw-sp"><span>＝</span>${part("本金風險", a, !win)}<span>＋</span>${part("浮盈回吐", b, win)}</div>` : ""}${line("Total Open Risk", "本金風險：由成本價跌到止蝕價", K.tor, K.torHi, K.cap, "tor")}${line("Open Profit at Risk", "浮盈回吐風險：會少賺", K.hWin, K.heatHi && win, 0, "win")}
     <div class="pw-r">近 3 個月已實現盈虧 <b class="${plClass(K.q3)}">${fmt$(K.q3)}</b>（${K.q3 > 0 ? "+" : ""}${p2(K.pc(K.q3))}）：Total Open Risk 上限 ${K.cap}%</div>
     <div class="small muted">${K.noStop ? `<b class="loss">未計 ${K.noStop} 個未設止蝕價的持倉，實際風險更高。</b>` : ""}${K.noPx ? `Open Profit at Risk 和 Portfolio Heat 未計 ${K.noPx} 個沒有現價的持倉。` : ""}未保本持倉 ${K.open} 個。佔本金 = 除以「設定」的組合總值 ${fmt$(K.acct, 0)}（和 1R 相同），只計主動交易。已鎖定利潤的持倉不會抵銷其他持倉的風險。未計跳空和滑價。</div></div>`;
