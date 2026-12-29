@@ -152,8 +152,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeri
 .mini-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px}
 .mini-stats .k{font-size:11.5px;color:var(--muted)} .mini-stats .v{font-weight:650;font-variant-numeric:tabular-nums}
 .lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--text);cursor:pointer;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px}.lnk:hover{color:var(--accent)}
-.pos-tbl th{text-transform:none}.pos-tbl td{vertical-align:top}.pos-lot{display:grid;grid-template-columns:auto auto auto;justify-content:start;column-gap:10px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.6}.pos-lot span:first-child{color:var(--muted);min-width:38px}.pos-lot span:nth-child(2){min-width:44px;text-align:right}.pos-in{width:92px;min-height:32px;padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums}.pos-no{border-color:var(--loss)}.pos-sum{margin-bottom:12px}.pos-sum .v{font-size:18px}.pos-note{margin-top:8px;line-height:1.6}.pos-worst{margin-bottom:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--card-2);line-height:1.6}.pw-l b{font-size:18px}.pw-l>span{display:inline-block}.pw-l>span:first-child{min-width:300px;font-weight:700}.pw-l small{margin-left:8px;font-size:12.5px;font-weight:500;color:var(--text-2)}.pw-al small{display:block;font-size:13px;font-weight:500;line-height:1.5;margin-top:2px}.pw-sp{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13.5px;padding:2px 0 4px}.pw-al{margin-bottom:8px;padding:8px 12px;border-radius:8px;background:var(--loss-bg);color:var(--loss);font-size:17px;font-weight:700}.pw-r{margin:8px 0;padding-top:8px;border-top:1px solid var(--border)}.pos-ok{color:var(--win)}.pos-okt{color:var(--win);margin-left:6px;white-space:nowrap}@media (max-width:700px){.pw-l>span:first-child{display:block;min-width:0}.pw-l+.pw-l{margin-top:6px}.pw-l b{font-size:17px}}.pos-lg{margin:16px 0 12px}#pos-ll{margin-top:14px}.lx{padding:4px 18px 14px}.lx h4{margin:0 0 6px;font-size:13px}
-@media (max-width:1400px){.pos-tbl thead{display:none}.pos-tbl,.pos-tbl tbody{display:block}.pos-tbl tr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;padding:14px 0;border-bottom:1px solid var(--border)}.pos-tbl td{display:block;padding:0;border:0;text-align:left!important;white-space:normal}.pos-tbl td.pos-s,.pos-tbl td.pos-l{grid-column:1/-1}.pos-tbl td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted)}.pos-tbl .pos-in{text-align:left;width:100%;max-width:140px}}
+.pos-tbl th{text-transform:none}.pos-tbl td{vertical-align:top}@media (min-width:1401px){.pos-tbl th,.pos-tbl td{padding-left:7px;padding-right:7px}}.pos-lot{display:grid;grid-template-columns:auto auto auto;justify-content:start;column-gap:10px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.6}.pos-lot span:first-child{color:var(--muted);min-width:38px}.pos-lot span:nth-child(2){min-width:44px;text-align:right}.pos-in{width:92px;min-height:32px;padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums}.pos-no{border-color:var(--loss)}.pos-tbl .pos-why{display:block;width:154px;max-width:100%;margin:6px 0 0 auto;text-align:left;font-size:13px;padding-left:6px;padding-right:4px}.pos-tbl .pos-why[hidden]{display:none}.pos-sum{margin-bottom:12px}.pos-sum .v{font-size:18px}.pos-note{margin-top:8px;line-height:1.6}.pos-worst{margin-bottom:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--card-2);line-height:1.6}.pw-l b{font-size:18px}.pw-l>span{display:inline-block}.pw-l>span:first-child{min-width:300px;font-weight:700}.pw-l small{margin-left:8px;font-size:12.5px;font-weight:500;color:var(--text-2)}.pw-al small{display:block;font-size:13px;font-weight:500;line-height:1.5;margin-top:2px}.pw-sp{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13.5px;padding:2px 0 4px}.pw-al{margin-bottom:8px;padding:8px 12px;border-radius:8px;background:var(--loss-bg);color:var(--loss);font-size:17px;font-weight:700}.pw-r{margin:8px 0;padding-top:8px;border-top:1px solid var(--border)}.pos-ok{color:var(--win)}.pos-okt{color:var(--win);margin-left:6px;white-space:nowrap}@media (max-width:700px){.pw-l>span:first-child{display:block;min-width:0}.pw-l+.pw-l{margin-top:6px}.pw-l b{font-size:17px}}.pos-lg{margin:16px 0 12px}#pos-ll{margin-top:14px}.lx{padding:4px 18px 14px}.lx h4{margin:0 0 6px;font-size:13px}
+@media (max-width:1400px){.pos-tbl thead{display:none}.pos-tbl,.pos-tbl tbody{display:block}.pos-tbl tr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;padding:14px 0;border-bottom:1px solid var(--border)}.pos-tbl td{display:block;padding:0;border:0;text-align:left!important;white-space:normal}.pos-tbl td.pos-s,.pos-tbl td.pos-l{grid-column:1/-1}.pos-tbl td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted)}.pos-tbl .pos-in{text-align:left;width:100%;max-width:140px}.pos-tbl .pos-why{margin-left:0;max-width:190px}}
 @media (max-width:640px){.pos-tbl tr{grid-template-columns:1fr 1fr}#pos-card .card-h{flex-wrap:wrap}#j-new-date{flex:1}}
 .j-save{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:0 18px 16px}
 .ev-box{min-width:0}.ev-t{font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:5px}.ev-rows{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.ev-row{display:flex;gap:6px}.ev-row .ev-s{width:112px;flex:none;text-transform:uppercase}.ev-s::placeholder{text-transform:none}.ev-row .ev-e{flex:1;min-width:0}.ev-x{flex:none;padding:0 9px}.ev-tbl .ev-w{white-space:normal;overflow-wrap:anywhere;width:100%}
@@ -2286,7 +2286,7 @@ function posHtml() {
       <td class="r" data-l="現價"><div>${p.auto ? `${u}${pxNum(p.px.p)}<div class="small muted">${sl(p.px.d)}</div>` : `<input class="inp pos-in" data-pos-px="${t.id}" inputmode="decimal" autocomplete="off" placeholder="輸入現價" aria-label="${esc(t.symbol)} 現價" value="${p.man ? esc(String(p.man.p)) : ""}"><div class="small muted">${p.man ? `${u} 手動 ${sl(p.man.at)}` : u}</div>`}</div></td>
       <td class="r" data-l="${t.cls === "fund" ? "市值" : "佔組合"}"><div>${p.px && t.cls === "fund" ? fmt$(p.mv) : p.px ? `<b class="${big ? "loss" : ""}">${p.pct.toFixed(1)}%</b><div class="small muted">${fmt$(p.mv)}</div>${big ? `<div class="small loss">超過 ${C.maxPosPct}% 上限</div>` : ""}` : "—"}</div></td>
       <td class="r" data-l="未實現盈虧"><div>${p.px ? `<b class="${plClass(p.un)}">${sg(p.ret)}</b>` : "—"}</div></td>
-      <td class="r" data-l="止蝕價"><div><input class="inp pos-in ${p.stop || t.cls === "fund" ? "" : "pos-no"}" data-pos-stop="${t.id}" inputmode="decimal" autocomplete="off" placeholder="未設定" aria-label="${esc(t.symbol)} 止蝕價" value="${p.stop || ""}"><div class="small ${p.hit ? "loss" : "muted"}">${!p.stop ? "" : p.hit ? "現價已穿止蝕價" : p.dist === null ? "" : `距現價 ${sg(p.dist)}`}</div><div class="small pos-st" data-pos-st="${t.id}" role="status"></div></div></td>
+      <td class="r" data-l="止蝕價"><div><input class="inp pos-in ${p.stop || t.cls === "fund" ? "" : "pos-no"}" data-pos-stop="${t.id}" inputmode="decimal" autocomplete="off" placeholder="未設定" aria-label="${esc(t.symbol)} 止蝕價" value="${p.stop || ""}"><div class="small ${p.hit ? "loss" : "muted"}">${!p.stop ? "" : p.hit ? "現價已穿止蝕價" : p.dist === null ? "" : `距現價 ${sg(p.dist)}`}</div><div class="small pos-st" data-pos-st="${t.id}" role="status"></div>${p.stop || t.cls !== "fund" ? whyHtml(t) : ""}</div></td>
       <td class="r" data-l="到止蝕價的盈虧"><div>${p.stop ? `<span class="${plClass(p.sv)}">${fmt$(p.sv)}</span><div class="small muted">${fmtR(p.sv / R1)}</div>` : "—"}</div></td>
       <td class="r" data-l="已實現盈虧"><div>${t.exitQty > 0 ? `<b class="${plClass(p.got)}">${fmt$(p.got)}</b><div class="small muted">已賣 ${+t.exitQty.toFixed(4)}／${+tot.toFixed(4)} 股</div>` : '<span class="muted">未賣出</span>'}</div></td></tr>`; };
   /* 主動交易和長線倉位用同一個版面，各自計合計 */
@@ -2300,6 +2300,18 @@ function posHtml() {
     <div class="small muted pos-note">佔組合 = 市值 ÷ 組合總值 ${A > 0 ? fmt$(A) : "—"}。組合總值是主動交易持股的現時市值，不計長線倉位和現金${noPx ? `，<b>未計 ${noPx} 個沒有現價的持倉</b>` : ""}。盈虧已扣已付費用。</div>
     <div class="small muted pos-note">同一日買入合併為一批，顯示當日平均成交價（未計佣金）。批次是買入時的股數，之後賣出不會扣減；現有持股和平均成本已計入賣出和佣金。</div>${note}</div>`;
 }
+/* 止蝕理由：存於 ann.cw；選「其他」後可自由輸入，未輸入前存為「其他」 */
+const STOP_WHY = ["Trail 20 EMA", "50 SMA", "Breakeven", "Previous swing low", "Low of Day", "Breakout Day Low"], WHY_X = "其他";
+function whyHtml(t) {
+  const w = (App.annMap[t.id] || {}).cw || "", o = !!w && !STOP_WHY.includes(w);
+  return `<select class="sel pos-in pos-why" data-pos-why="${t.id}" aria-label="${esc(t.symbol)} 止蝕理由"><option value="">選擇止蝕理由</option>${STOP_WHY.map(k => `<option ${w === k ? "selected" : ""}>${k}</option>`).join("")}<option value="${WHY_X}" ${o ? "selected" : ""}>其他（自行輸入）</option></select><input class="inp pos-in pos-why" data-pos-whyx="${t.id}" maxlength="80" autocomplete="off" placeholder="輸入止蝕理由" aria-label="${esc(t.symbol)} 其他止蝕理由" value="${o && w !== WHY_X ? esc(w) : ""}" ${o ? "" : "hidden"}>`;
+}
+let whyTimer = 0, whyEdit = null;
+function saveWhy(id, w) {
+  const p = openPositions().find(o => o.t.id === id); if (!p || ((App.annMap[id] || {}).cw || "") === w) return;
+  saveAnn(p.t, { cw: w }, true); stopSaved = { id, d: p.t.date }; paintStopSt();
+}
+function commitWhy() { clearTimeout(whyTimer); const x = whyEdit; whyEdit = null; if (x) saveWhy(x.dataset.posWhyx, x.value.trim() || WHY_X); }
 /* 止蝕價自動儲存：停止輸入 1 秒後儲存；清空要按 Enter 或點其他地方才生效，避免改數字中途誤刪 */
 let stopTimer = 0, stopEdit = null, stopSaved = null;
 const priceNum = x => { const v = x.value.trim().replace(/USD|HKD|[$,\s]/gi, ""); return v === "" ? 0 : +v; };
@@ -2325,11 +2337,11 @@ function paintStopSt() {
   });
 }
 window.addEventListener("cloudstatus", paintStopSt);
-window.addEventListener("pagehide", commitStop);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") commitStop(); });
+window.addEventListener("pagehide", () => { commitStop(); commitWhy(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { commitStop(); commitWhy(); } });
 function paintPos() {
   const el = $("#pos-card"); if (!el) return;
-  if (el.contains(document.activeElement) && document.activeElement.tagName === "INPUT") { el.dataset.wait = 1; return; }   // 正在輸入：寫完才重畫
+  if (el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) { el.dataset.wait = 1; return; }   // 正在輸入：寫完才重畫
   delete el.dataset.wait; el.innerHTML = posHtml(); paintStopSt();
   const save = (x, id, mk, msg) => { const v = priceNum(x), p = openPositions().find(o => o.t.id === id); if (!(v >= 0) || !isFinite(v)) { UI.toast("請輸入正確的價格（數字）"); x.value = x.defaultValue; return; } if (!p) return; saveAnn(p.t, mk(v), true); UI.toast(v ? msg : "已清除"); setTimeout(paintPos, 0); };
   $$("[data-pos-stop]", el).forEach(x => {
@@ -2340,8 +2352,13 @@ function paintPos() {
       stopSaved = p && v > 0 && isFinite(v) ? { id: p.t.id, d: p.t.date } : null; save(x, x.dataset.posStop, v => ({ cs: v }), "已儲存止蝕價"); paintStopSt();
     };
   });
+  $$("[data-pos-why]", el).forEach(x => x.onchange = () => {
+    const i = x.nextElementSibling, o = x.value === WHY_X; clearTimeout(whyTimer); whyEdit = null; i.hidden = !o; if (!o) i.value = "";
+    saveWhy(x.dataset.posWhy, x.value); if (o) i.focus();
+  });
+  $$("[data-pos-whyx]", el).forEach(x => { x.oninput = () => { whyEdit = x; clearTimeout(whyTimer); whyTimer = setTimeout(commitWhy, 1000); }; x.onchange = () => { whyEdit = x; commitWhy(); }; });
   $$("[data-pos-px]", el).forEach(x => x.onchange = () => save(x, x.dataset.posPx, v => ({ px: v ? { p: v, at: nyToday() } : null }), "已儲存現價"));
-  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (stopEdit === x) { clearTimeout(stopTimer); stopEdit = null; paintStopSt(); } if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter") x.blur(); }; });
+  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (stopEdit === x) { clearTimeout(stopTimer); stopEdit = null; paintStopSt(); } if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter" && x.tagName === "INPUT") x.blur(); }; });
   $$("[data-pos-open]", el).forEach(b => b.onclick = () => openTrade(b.dataset.posOpen, $$("[data-pos-open]", b.closest("table")).map(x => x.dataset.posOpen)));
   const lt = $("#pos-lt", el); if (lt) lt.onclick = () => { posLong = !posLong; paintPos(); $("#pos-lt").focus({ preventScroll: true }); };
   const u = $("#pos-up", el); if (u) u.onclick = () => AutoReview.hasKey() ? loadPosPx(true) : AutoReview.openSettings(true);
@@ -4899,7 +4916,7 @@ const AutoReview = window.AutoReview = (() => {
     return `<div class="stop-box" id="stop-box"><div class="kv" style="margin-bottom:10px">${row(`1R（組合 ${C.rPct}%）`, fmt$(R1))}${row("結果", r === null ? "未平倉" : fmtR(r), plClass(r))}${[-1, 1, 2, 3].map(n => row(`${n < 0 ? "−" : "+"}${Math.abs(n)}R 價位`, t.entry + t.dir * per * n > 0 ? fp(t.entry + t.dir * per * n) : "—")).join("")}</div><div class="small muted" style="margin:-4px 0 10px">結果已扣費用；價位未計費用。</div><div class="row" style="gap:8px;flex-wrap:wrap"><label class="row" style="gap:8px" for="tr-stop"><b>止蝕價</b></label><input class="inp" id="tr-stop" inputmode="decimal" autocomplete="off" style="width:110px" value="${v ? esc(String(a.stop)) : ""}" placeholder="${t.dir > 0 ? "低於" : "高於"} ${fp(t.entry)}">${v || +a.risk > 0 ? `<button class="btn ghost small" id="stop-clr">清除</button>` : ""}<span id="stop-chips" class="row" style="gap:6px;flex-wrap:wrap"></span></div>
       ${rk ? `<div class="kv" style="margin-top:10px">${row("每股風險", t.cur && t.cur !== "USD" ? rk.toFixed(rk < 1 ? 4 : 2) + " " + t.cur : fmt$(rk, rk < 1 ? 4 : 2))}${row("總風險", `${fmt$(tot)}<span class="small ${over ? "loss" : "muted"}" style="font-weight:500"> ${ap.toFixed(2)}%，即 ${(tot / R1).toFixed(1)}R</span>`)}</div>
         ${over ? `<div class="small loss" style="margin-top:6px">總風險超過你設定的上限（帳戶 ${C.maxRiskPct}%，即 ${fmt$(C.account * C.maxRiskPct / 100)}）。</div>` : ""}${r !== null && r < -1.05 ? `<div class="small loss" style="margin-top:6px">淨虧損多於 1R。</div>` : ""}${!v ? `<div class="small muted" style="margin-top:6px">止蝕風險按舊有的每股風險計算，未有止蝕價。</div>` : ""}`
-      : `<div class="small muted" style="margin-top:6px">填入場時定下的止蝕價，會計算止蝕時的總風險相當於多少 R。</div>`}</div>`;
+      : `<div class="small muted" style="margin-top:6px">填入場時定下的止蝕價，會計算止蝕時的總風險相當於多少 R。</div>`}${a.cw ? `<div class="small" id="stop-why" style="margin-top:8px">今日日誌的止蝕：${+a.cs > 0 ? fp(+a.cs) + "，" : ""}理由：<b>${esc(a.cw)}</b></div>` : ""}</div>`;
   }
   function setStop(t, v) {
     if (v !== null && !stopOk(t, v)) { UI.toast(`${t.dir > 0 ? "做多的止蝕價要低於" : "做空的止蝕價要高於"}入場價 ${fp(t.entry)}`); const el = $("#tr-stop"); if (el) el.value = (App.annMap[t.id] || {}).stop ?? ""; return; }
