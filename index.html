@@ -2260,11 +2260,12 @@ const capWhy = K => K.lossy ? `近 3 個月已實現虧損，上限 ${TOR_LOSS}%
 function riskTip(k, K, R1) {
   const win = K.hWin >= K.hCap, cap = k === "heat" ? HEAT_CAP : K.cap, v = k === "heat" ? K.heat : K.tor, hi = k === "heat" ? K.heatHi : k === "tor" ? K.torHi : K.heatHi && win, gap = v - cap / 100 * K.acct, n = Math.floor(-gap / R1 + 1e-6);
   const now = k === "win" ? (hi ? "Portfolio Heat 超過 6%，而且浮盈回吐是較大的部分。" : "沒有上限。贏家升得越多，這個數字自然越大。") : hi ? `超出上限 ${fmt$(gap)}。最少要減少這個金額，才回到 ${cap}% 或以下。` : k === "tor" ? `未超過上限，還有 ${fmt$(-gap)} 空間，${n > 0 ? `即最多 ${n} 注 1R 新倉` : "不足一注 1R 新倉"}。` : `未超過上限，還有 ${fmt$(-gap)} 空間。`, mix = k === "heat" && v > 0 ? `其中本金風險 ${p2(K.pc(K.hCap))}，浮盈回吐 ${p2(K.pc(K.hWin))}。` : "";
+  const weak = "<b>先檢查弱股，和最近加注後沒有跟進的倉位。</b>別先減走勢最好的贏家。", up = "<b>新支持位已升至成本價以上：</b>按走勢上移止蝕，不必停在成本價。", keep = "<b>成本價仍高於技術止蝕位：</b>保留原定止蝕。承受不了這段回撤，就減少股數。", force = "不要為了消除紅字，強行把止蝕推到成本價。";
   const act = {
-    heat: [win ? "<b>浮盈回吐較大：</b>上移止蝕價或分批止賺。" : "<b>本金風險較大：</b>減倉或收緊止蝕。", "先處理下面佔最多的持倉。", `如果 Total Open Risk 沒有變紅，仍可開新倉，但每注 1R 會令這個數字再升約 ${+(R1 / K.acct * 100).toFixed(2)}%。`],
-    tor: ["<b>不開新倉，也不加倉。</b>", "先減佔最多的持倉，或減走最弱的一隻。", "止蝕價只在有理由時上移，例如新的 swing low 或均線。不要為了達標而收得太窄。", "不要下移止蝕價。"],
-    win: ["升 20% 或以上：先賣 20%，鎖定部分利潤。", "未保本而已有利潤：考慮把止蝕價移到成本價。", "其餘：用 10 EMA 作移動止蝕（波動市用 21 EMA），收市跌破才賣。", "單是這項變紅，不代表不可開新倉；開倉看 Total Open Risk。"] }[k], T = K.top3[k];
-  return `<div class="pw-tip" role="note"><p class="${hi ? "loss" : ""}"><b>${hi ? "現在是紅色：" : "現在："}</b>${now}${mix}</p><b>${hi ? "建議行動" : "如果變紅，可以這樣做"}</b><ol>${act.map(x => `<li>${x}</li>`).join("")}</ol>${T.length ? `<p class="pw-t3"><b>佔最多的持倉：</b>${T.map(([s, x]) => `${esc(String(s))} ${fmt$(x)}`).join("、")}</p>` : ""}</div>`;
+    heat: [weak, up, keep, "<b>全部持倉走勢仍健康：</b>可以暫時停新倉，繼續持有。", force],
+    tor: ["<b>不開新倉，也不加倉。</b>", weak, up, keep, "不要下移止蝕價，也不要為了消除紅字而收得太窄。"],
+    win: ["升 20% 或以上：先賣 20%，鎖定部分利潤。", up, keep, "其餘：收市跌破 10 EMA 才賣（波動市用 21 EMA）。", "單是這項變紅，不代表不可開新倉；開倉看 Total Open Risk。"] }[k], T = K.top3[k];
+  return `<div class="pw-tip" role="note"><p class="${hi ? "loss" : ""}"><b>${hi ? "現在是紅色：" : "現在："}</b>${now}${mix}</p><b>${hi ? "建議行動" : "如果變紅，可以這樣做"}</b><ol>${act.map(x => `<li>${x}</li>`).join("")}</ol>${T.length ? `<p class="pw-t3"><b>佔最多的持倉（不代表要先減）：</b>${T.map(([s, x]) => `${esc(String(s))} ${fmt$(x)}`).join("、")}</p>` : ""}</div>`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest(".pw-i"), on = b && !b.parentElement.classList.contains("on");
