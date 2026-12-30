@@ -126,7 +126,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeri
 .side-tag.L{background:var(--win-bg);color:var(--win)} .side-tag.S{background:var(--loss-bg);color:var(--loss)}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;margin:1px 2px 1px 0}
 .chip.m{background:var(--loss-bg);color:var(--loss)}
-.chip.sel-chip{cursor:pointer;background:var(--card-2);color:var(--text-2);border:1px solid var(--border)}
+.chip.sel-chip{cursor:pointer;font-family:inherit;text-align:left;border-radius:14px;padding:4px 10px;background:var(--card-2);color:var(--text-2);border:1px solid var(--border)}
 .chip.sel-chip.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .chip.sel-chip.m.on{background:var(--loss-bg);color:var(--loss);border-color:var(--loss)}
 
@@ -383,7 +383,7 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:60
 @media (max-width:860px){.tt-m{display:block;margin-top:3px}.tt-p{display:flex;gap:6px;align-items:baseline}}
 @media (min-width:861px){#lg-tbl th,#lg-tbl td{padding-left:6px;padding-right:6px}}
 /* 倉位計算機 */
-.pc-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pc-in .inp,.pc-in .sel{width:100%;min-height:40px;font-size:16px}
+.pc-in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pc-nb{align-self:center;padding:3px 12px;border-radius:8px;background:var(--loss-strong);color:#fff;font-size:17px}.pc-rule{margin-top:-4px;font-size:13.5px;line-height:1.6;color:var(--text-2)}.pc-rule.bad{padding:8px 12px;border-radius:10px;background:var(--loss-bg);color:var(--loss-strong);font-weight:700}.pc-rule .pc-na{color:var(--warn);font-weight:600}.pc-rule.bad~.pc-t td:not(:first-child),.pc-rule.bad~.pc-c b{opacity:.5}.pc-in .inp,.pc-in .sel{width:100%;min-height:40px;font-size:16px}
 .pc-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pc-top b{font-size:24px}.pc-hi b,.pc-hi .t2{color:var(--loss)}.pc-lo b,.pc-lo .t2{color:var(--win)}
 .pc-t{width:100%;border-collapse:collapse;table-layout:fixed}.pc-t th,.pc-t td{padding:10px 5px;text-align:right;border-bottom:1px solid var(--border);vertical-align:top;font-variant-numeric:tabular-nums}.pc-t tr>:first-child{text-align:left;width:15%;color:var(--text-2);font-weight:600}.pc-t td{font-weight:700}.pc-t small{display:block;font-weight:500;font-size:12px;color:var(--text-2)}.pc-t .pc-q{font-size:20px;color:var(--accent)}.pc-w{color:var(--warn)!important}.pc-c b .loss{color:var(--loss)!important}.pc-no{color:var(--loss)!important;font-weight:700!important}.pc-k{padding:10px 14px;border:1px solid var(--border);border-radius:10px;line-height:1.6}.pc-k.hi{background:var(--loss-bg);color:var(--loss)}.pc-k small{display:block;color:var(--text-2);font-size:12.5px}
 .pc-c{display:none}
@@ -1399,6 +1399,13 @@ const DEFAULT_SETTINGS = {
   emotions: ["Calm", "Confident", "Hesitant", "FOMO", "Fearful", "Frustrated", "Bored", "Greedy"]
 };
 
+/* 情緒和錯誤選單（可在「設定」修改）。交易的錯誤標籤全部存在 ann.mistakes，按清單分為買入、賣出和其他 */
+DEFAULT_SETTINGS.feels = ["Euphoric", "FOMO", "Calm", "Fearful", "Panic"];
+DEFAULT_SETTINGS.misBuy = ["Extended from 10 EMA", "No weekly base", "Stop loss too wide", "Stop loss too tight", "Moved stop to breakeven too early"];
+DEFAULT_SETTINGS.misSell = ["Sold too early / sold all profitable position above 10 EMA", "Sold too late", "Did not follow stop loss"];
+const misOf = (ann, k, st = settings()) => (ann.mistakes || []).filter(m => k === "other" ? !st.misBuy.includes(m) && !st.misSell.includes(m) : st[k].includes(m));
+const withOld = (list, v) => v && !list.includes(v) ? [...list, v] : list;   // 舊選項已用過的，仍然顯示
+
 const UI = {
   toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(UI._tt); UI._tt = setTimeout(() => t.classList.remove("on"), 3200); }
 };
@@ -1453,7 +1460,7 @@ const ZH = {
   "Add it to your Home Screen. It opens like an app, and your browser won't clear your data.":"加到主畫面，就可以像 app 一樣打開，瀏覽器也不會清走資料。","Keep your journal safe":"保護你的紀錄","Your trades are in. Keep them safe.":"交易已匯入，記得保護好資料。","Not now":"稍後","Show me":"教我做","Got it":"明白","Add to Home Screen":"加入主畫面","Add to Home screen":"加入主畫面","Share":"分享","Tap":"按",", then":"，再按","Scroll down and tap":"向下捲動，按","at the bottom of the screen (tap ••• first if you don't see it).":"（在畫面底部；見不到就先按 •••）。","in the address bar.":"（在網址列）。","Open the journal from the new icon from now on.":"以後從新圖示打開。","Open your browser menu":"打開瀏覽器選單","or":"或",
   "Trade details":"交易詳情","Previous trade":"上一筆","Next trade":"下一筆","Close":"關閉","R-multiple":"R 倍數","Avg entry":"平均入場價","Avg exit":"平均出場價","— Select setup —":"— 選擇 setup —","Setup rules met":"符合的 setup 規則","Followed my plan?":"有跟從計劃嗎？","Yes":"有","No":"沒有","Emotion at entry":"入場情緒","Notes":"筆記","Why did I take it? What did I see on the chart? What would I do differently?":"為甚麼入場？在圖上看到甚麼？下次會怎樣做？","Chart screenshot":"圖表截圖","Trade chart screenshot":"交易圖表截圖","Loading…":"載入中…","Paste (Ctrl/Cmd+V), drop, or click to upload a chart screenshot":"貼上（Ctrl／Cmd+V）、拖放或按一下上載圖表截圖","Click to replace":"按一下更換","Remove":"移除","Executions":"成交紀錄","Time":"時間","Price":"價格","Order #":"訂單","Delete trade":"刪除交易","Click again to delete this trade":"再按一次確認刪除這筆交易","Trade deleted":"已刪除交易",
   "Off-plan setup":"不屬於任何 setup","Early entry":"太早入場","Chased entry":"追高入場","Moved stop":"移動止蝕","Cut winner early":"太早止賺","Held loser too long":"止蝕太遲","Oversized":"倉位過大","Revenge trade":"報復交易","Overtrading":"過度交易","Traded against trend":"逆勢交易","No double top/bottom (off-plan)":"不屬於任何 setup",
-  "Calm":"冷靜","Confident":"有信心","Hesitant":"猶豫","FOMO":"怕錯過（FOMO）","Fearful":"恐懼","Frustrated":"沮喪","Bored":"無聊","Greedy":"貪心",
+  "Euphoric":"Euphoric（亢奮）","Panic":"Panic（恐慌）","Calm":"Calm（冷靜）","Confident":"有信心","Hesitant":"猶豫","FOMO":"FOMO（怕錯過）","Fearful":"Fearful（恐懼）","Frustrated":"沮喪","Bored":"無聊","Greedy":"貪心",
   "Newest":"最新","Oldest":"最舊","+ Add images":"＋ 加入圖片","Drop screenshots here":"把截圖拖到這裡","No images yet":"未有圖片","Uploading…":"上載中…","Image viewer":"圖片檢視","Image unavailable":"無法顯示圖片","Drop to add images":"放開以加入圖片","Move to…":"移到…","Move to folder":"移到資料夾","Previous":"上一張","Next":"下一張","Note":"筆記","Add a note — setup, what made it A+, what you saw at entry…":"寫筆記：setup、為甚麼是 A+、入場時看到甚麼…","Image deleted":"已刪除圖片","Drop image files (PNG or JPG)":"請拖放圖片檔（PNG 或 JPG）",
   "Drop in screenshots of your best winning trades — your A+ examples to study before the open.":"放入最好的贏錢交易截圖，開市前可以重溫 A+ 例子。","Drop in footprint chart screenshots marking exactly where you entered on winning trades.":"放入贏錢交易的入場位置截圖。","Drop in footprint chart screenshots of entries that lost — so you can learn what a bad entry looks like and skip it next time.":"放入輸錢交易的入場位置截圖，下次避開類似入場。","Drop in screenshots of your losing trades — review them to spot the patterns behind your losses.":"放入輸錢交易的截圖，找出虧損背後的共通點。",
   "Screenshot":"截圖",
@@ -1985,7 +1992,7 @@ window.addEventListener("pagehide", commitJournal);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") commitJournal(); });
 window.addEventListener("journalmerged", e => { const { date, mine, out } = e.detail; ["plan", "review", "events", "traders", "tview"].forEach(f => $$(`textarea[data-j="${date}|${f}"]`).forEach(t => { if (t.value === (mine[f] || "") || !jPend.has(date + "|" + f) && document.activeElement !== t && !(t.closest(".ev-box") && f !== "plan" && t.closest(".ev-box").contains(document.activeElement))) { t.value = t.jBase = out[f] || ""; if (f === "events") drawEv(t.closest(".ev-box")); } })); paintEvents(); });
 const MK_KEY = `<div class="mk-key small t2"><b>大市信號（按 QQQ 當日收市）</b><span><i style="background:#15803d"></i>綠：21 EMA 上方</span><span><i style="background:#2563eb"></i>藍：21 EMA 下方、50 EMA 上方</span><span><i style="background:#dc2626"></i>紅：50 EMA 下方</span></div>`;
-const moodSel = d => { const m0 = (dayDoc(d).journal || {}).mood || ""; return `<select class="sel" data-mood="${d}" aria-label="Mood">${["", "Great", "Good", "Neutral", "Tired", "Stressed", "Tilted"].map(m => `<option ${m === m0 ? "selected" : ""} value="${m}">${m ? "Mood: " + m : "Mood…"}</option>`).join("")}</select>`; };
+const moodSel = d => { const m0 = (dayDoc(d).journal || {}).mood || ""; return `<select class="sel" data-mood="${d}" aria-label="Mood">${["", ...withOld(settings().feels, m0)].map(m => `<option ${m === m0 ? "selected" : ""} value="${esc(m)}">${m ? "Mood: " + esc(m) : "Mood…"}</option>`).join("")}</select>`; };
 const journalNotes = d => { const j = dayDoc(d).journal || {}; return `<div class="notes-grid"><div class="ev-box" data-ev="${d}"><div class="ev-t">Catalyst / Earnings</div><textarea data-j="${d}|events" hidden>${esc(j.events || "")}</textarea><div class="ev-rows"></div><button type="button" class="btn sm ev-add">＋ 加一行</button>${(j.plan || "").trim() ? `<label class="f" style="margin-top:12px">之前寫的盤前計劃<textarea data-j="${d}|plan">${esc(j.plan)}</textarea></label>` : ""}</div>
           <label class="f">Market Observation<textarea data-j="${d}|review" placeholder="What did I see in the market today?">${esc(j.review || "")}</textarea></label></div>
         <div class="j-save"><button class="btn primary" data-jsave="${d}">儲存日誌</button><span class="small t2" data-jst="${d}" role="status"></span></div>${pubDay(d)}`; };
@@ -2194,7 +2201,15 @@ let posQ = {}, posBusy = "", posMsg = "", posLong = false;   // posLong：長線
 /* 倉位計算機：股數 = 組合總值 × 風險 % ÷ 每股止蝕距離，向下取整。只計算，不儲存、不改 1R 設定 */
 const CALC_RISK = [0.2, 0.3, 0.4, 0.5], CALC_ACCT = 30000;   // 預設組合總值，與「設定」的 1R 分開
 let calcRisk = null;   // 打開計算機時的持倉風險
-let calcIn = { e: "", s: "", a: "", c: "USD" };
+let calcIn = { e: "", s: "", d: "", a: "", c: "USD" };   // d：手動輸入的 ADR %
+/* 做多入場規則：止蝕幅度不可超過 5%，並且要少於半個 ADR。用未四捨五入的數值比較；沒有 ADR 時只核對 5% 上限 */
+const SL_CAP = 5;
+function slCheck(entry, stop, adr) {
+  const sl = (entry - stop) / entry * 100, has = adr > 0 && isFinite(adr), why = [], eps = 1e-9, f = v => v.toFixed(2).replace(/\.00$/, "") + "%", x = lim => { const d = Math.abs(sl - lim); return d > eps && d < .005 ? sl.toFixed(4) + "%" : f(sl); };
+  if (sl > SL_CAP + eps) why.push(`止蝕幅度 ${x(SL_CAP)} 超過 ${SL_CAP}% 上限`);
+  if (has && sl >= adr / 2 - eps) why.push(`止蝕幅度 ${x(adr / 2)} ${Math.abs(sl - adr / 2) < eps ? "等於" : "超過"}半個 ADR（${f(adr)} ÷ 2 = ${f(adr / 2)}），必須少於半個 ADR`);
+  return { sl, has, why, bad: why.length > 0 };
+}
 function calcPos(entry, stop, acct, pct, fx = 1) {   // acct 是美元；fx = 1 美元兌股價貨幣
   const dist = Math.abs(entry - stop), risk = acct * fx * pct / 100, q = Math.floor(risk / dist + 1e-9);
   return { risk, q, size: q * entry, pos: q * entry / (acct * fx) * 100, loss: q * dist, real: q * dist / (acct * fx) * 100 };
@@ -2204,13 +2219,14 @@ function calcOut() {
   const m = (v, h = hk) => (h ? "HKD$" : "USD$") + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), us = v => hk ? `<small>${m(v / fx, false)}</small>` : "";
   if (!(e > 0 && s > 0 && a > 0)) return `<div class="small muted">填好入場價、止蝕價和組合總值，結果會即時顯示。</div>`;
   if (e === s) return `<div class="small pc-w">入場價和止蝕價相同，計不到倉位。</div>`;
-  const slp = Math.round(Math.abs(e - s) / e * 1e4) / 100;   // 超過 3% 用紅字提醒，少於 1.5% 用綠字
+  const chk = s < e ? slCheck(e, s, n(calcIn.d)) : null, slp = Math.round(Math.abs(e - s) / e * 1e4) / 100;   // 超過 3% 用紅字提醒，少於 1.5% 用綠字
   const R = CALC_RISK.map(p => calcPos(e, s, a, p, fx)), L = [["倉位金額", x => m(x.size) + us(x.size)],
     ["倉位 %", x => `${x.pos.toFixed(2)}%${x.pos > 100 ? `<small class="pc-w">超過組合總值</small>` : ""}`],
     ["股數", x => `<span class="pc-q">${x.q.toLocaleString("en-US")}</span>${x.q ? "" : `<small class="pc-w">不足一股</small>`}`],
     ["止蝕金額", x => m(x.loss) + us(x.loss) + `<small>上限 ${m(x.risk)}</small>`]], K = calcRisk;
   if (K) L.push(["加入後 Total Open Risk", x => { if (!x.q) return "—"; const v = K.tor + x.loss / fx, h = K.over(v); return `<span class="${h ? "loss" : ""}">${p2(K.pc(v))}</span><small>${m(v, false)}</small>${h ? `<small class="pc-no">不開新倉</small>` : ""}`; }]);
-  return `<div class="pc-top${slp > 3 ? " pc-hi" : slp < 1.5 ? " pc-lo" : ""}"><span class="t2">止蝕幅度 SL %</span><b>${slp.toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span></div>
+  return `<div class="pc-top${slp > 3 ? " pc-hi" : slp < 1.5 ? " pc-lo" : ""}"><span class="t2">止蝕幅度 SL %</span><b>${slp.toFixed(2)}%</b><span class="badge">${s < e ? "做多" : "做空"}</span><span class="small muted">每股止蝕 ${hk ? "HKD$" : "USD$"}${pxNum(Math.abs(e - s))}</span>${chk && chk.bad ? `<strong class="pc-nb">不應買入</strong>` : ""}</div>
+    ${!chk ? "" : `<div class="pc-rule${chk.bad ? " bad" : ""}">${chk.bad ? chk.why.map(w => `<div>${w}</div>`).join("") : chk.has ? `止蝕幅度合格：不超過 ${SL_CAP}%，並少於半個 ADR。` : `未超過 ${SL_CAP}% 上限。`}${chk.has ? "" : `<div class="pc-na">${String(calcIn.d).trim() ? "ADR 輸入無效" : "缺 ADR"}，未能核對半個 ADR</div>`}</div>`}
     <table class="pc-t"><thead><tr><th>組合風險</th>${CALC_RISK.map(p => `<th>${p}%</th>`).join("")}</tr></thead><tbody>${L.map(([l, f]) => `<tr><td>${l}</td>${R.map(x => `<td>${f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     <div class="pc-c">${R.map((x, i) => `<div><h4>組合風險 ${CALC_RISK[i]}%</h4>${L.map(([l, f]) => `<p><span>${l}</span><b>${f(x)}</b></p>`).join("")}</div>`).join("")}</div>
     ${K ? `<div class="pc-k${K.torHi || K.heatHi ? " hi" : ""}">現時 Total Open Risk <b>${p2(K.pc(K.tor))}</b>（${m(K.tor, false)}），上限 <b>${K.cap}%</b>${K.torHi ? "，已超出，不開新倉" : `，尚餘 ${p2(K.cap - K.pc(K.tor))}`}<br>${K.priced ? `現時 Portfolio Heat <b>${p2(K.pc(K.heat))}</b>（${m(K.heat, false)}），上限 <b>${HEAT_CAP}%</b>${K.heatHi ? "，已超出，暫停新倉" : `，尚餘 ${p2(HEAT_CAP - K.pc(K.heat))}`}` : K.noPx ? "Portfolio Heat 未有股價，請先打開「今日日誌」" : ""}<small>${capWhy(K)}。以「設定」的組合總值 ${m(K.acct, false)} 計。${K.noStop ? `未計 ${K.noStop} 個未設止蝕價的持倉。` : ""}${K.priced && K.noPx ? `Portfolio Heat 未計 ${K.noPx} 個沒有現價的持倉。` : ""}只計主動交易。</small></div>` : ""}
@@ -2226,7 +2242,7 @@ function openCalc() {
     if (need.length) { calcRisk = riskNow(); const o = $("#pc-out"); if (o) o.innerHTML = calcOut(); }
   })().catch(() => {});
   const f = (k, l, p) => `<label class="f">${l}<input class="inp" inputmode="decimal" autocomplete="off" data-pc="${k}" value="${esc(calcIn[k])}" placeholder="${p}"></label>`;
-  openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("a", "組合總值（USD$）", "30000")}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
+  openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("d", "ADR %（手動輸入）", "例如 6")}${f("a", "組合總值（USD$）", "30000")}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
   $$("[data-pc]").forEach(x => x.oninput = () => { calcIn[x.dataset.pc] = x.value; $("#pc-out").innerHTML = calcOut(); });
   $('[data-pc="e"]').focus();
 }
@@ -2242,7 +2258,8 @@ function posCalc() {
     const q = posQ[p.t.symbol], f = q && (q.f[p.t.id] ?? 1), auto = q && q.c > 0 && f > 0 ? { p: q.c * f, d: q.d } : null;
     p.auto = !!auto; p.px = auto || (p.man ? { p: +p.man.p, d: p.man.at, m: 1 } : null);
     if (p.px) { p.mv = Math.abs(p.rem * p.px.p * p.pv); p.un = p.at(p.px.p); p.cb = Math.abs(p.rem * p.cost * p.pv); p.ret = p.un / p.cb * 100; }
-    if (p.stop) { p.sv = p.at(p.stop); p.dist = p.px ? (p.stop / p.px.p - 1) * 100 : null; p.hit = p.px && (p.t.dir > 0 ? p.stop >= p.px.p : p.stop <= p.px.p); p.ok = p.sv >= 0 || (p.stop - p.cost) * p.t.dir >= -.0051; }
+    if (p.stop) { p.sv = p.at(p.stop); p.dist = p.px ? (p.stop / p.px.p - 1) * 100 * p.t.dir : null; p.dIn = (p.stop / p.cost - 1) * 100 * p.t.dir;   // 到止蝕價的盈虧 %：由現價計、由平均入場價計
+      p.hit = p.px && (p.t.dir > 0 ? p.stop >= p.px.p : p.stop <= p.px.p); p.ok = p.sv >= 0 || (p.stop - p.cost) * p.t.dir >= -.0051; }
   });
   return P;
 }
@@ -2314,7 +2331,7 @@ function posHtml() {
       <td class="r" data-l="現價"><div>${p.auto ? `${u}${pxNum(p.px.p)}<div class="small muted">${sl(p.px.d)}</div>` : `<input class="inp pos-in" data-pos-px="${t.id}" inputmode="decimal" autocomplete="off" placeholder="輸入現價" aria-label="${esc(t.symbol)} 現價" value="${p.man ? esc(String(p.man.p)) : ""}"><div class="small muted">${p.man ? `${u} 手動 ${sl(p.man.at)}` : u}</div>`}</div></td>
       <td class="r" data-l="${t.cls === "fund" ? "市值" : "佔組合"}"><div>${p.px && t.cls === "fund" ? fmt$(p.mv) : p.px ? `<b class="${big ? "loss" : ""}">${p.pct.toFixed(1)}%</b><div class="small muted">${fmt$(p.mv)}</div>${big ? `<div class="small loss">超過 ${C.maxPosPct}% 上限</div>` : ""}` : "—"}</div></td>
       <td class="r" data-l="未實現盈虧"><div>${p.px ? `<b class="${plClass(p.un)}">${sg(p.ret)}</b>` : "—"}</div></td>
-      <td class="r" data-l="止蝕價"><div><input class="inp pos-in ${p.stop || t.cls === "fund" ? "" : "pos-no"} ${p.hit ? "pos-hit" : ""}" data-pos-stop="${t.id}" inputmode="decimal" autocomplete="off" placeholder="未設定" aria-label="${esc(t.symbol)} 止蝕價" value="${p.stop || ""}"><div class="${p.hit ? "pos-warn" : "small muted"}">${!p.stop ? "" : p.hit ? hitHtml(p, u) : p.dist === null ? "" : `距現價 ${sg(p.dist)}`}</div><div class="small pos-st" data-pos-st="${t.id}" role="status"></div>${p.stop || t.cls !== "fund" ? whyHtml(t) : ""}</div></td>
+      <td class="r" data-l="止蝕價"><div><input class="inp pos-in ${p.stop || t.cls === "fund" ? "" : "pos-no"} ${p.hit ? "pos-hit" : ""}" data-pos-stop="${t.id}" inputmode="decimal" autocomplete="off" placeholder="未設定" aria-label="${esc(t.symbol)} 止蝕價" value="${p.stop || ""}"><div class="${p.hit ? "pos-warn" : "small muted"}">${!p.stop ? "" : (p.hit ? hitHtml(p, u) + "<br>" : p.dist === null ? "" : `距現價 ${sg(p.dist)}<br>`) + `距入場價 <span class="${plClass(+p.dIn.toFixed(1))}">${sg(p.dIn)}</span>`}</div><div class="small pos-st" data-pos-st="${t.id}" role="status"></div>${p.stop || t.cls !== "fund" ? whyHtml(t) : ""}</div></td>
       <td class="r" data-l="到止蝕價的盈虧"><div>${p.stop ? `<span class="${plClass(p.sv)}">${fmt$(p.sv)}</span><div class="small muted">${fmtR(p.sv / R1)}</div>` : "—"}</div></td>
       <td class="r" data-l="已實現盈虧"><div>${t.exitQty > 0 ? `<b class="${plClass(p.got)}">${fmt$(p.got)}</b><div class="small muted">已賣 ${+t.exitQty.toFixed(4)}／${+tot.toFixed(4)} 股</div>` : '<span class="muted">未賣出</span>'}</div></td></tr>`; };
   /* 主動交易和長線倉位用同一個版面，各自計合計 */
@@ -2386,7 +2403,7 @@ function paintPos() {
   });
   $$("[data-pos-whyx]", el).forEach(x => { x.oninput = () => { whyEdit = x; clearTimeout(whyTimer); whyTimer = setTimeout(commitWhy, 1000); }; x.onchange = () => { whyEdit = x; commitWhy(); }; });
   $$("[data-pos-px]", el).forEach(x => x.onchange = () => save(x, x.dataset.posPx, v => ({ px: v ? { p: v, at: nyToday() } : null }), "已儲存現價"));
-  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (stopEdit === x) { clearTimeout(stopTimer); stopEdit = null; paintStopSt(); } if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter" && x.tagName === "INPUT") x.blur(); }; });
+  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (stopEdit === x) { commitStop(); paintStopSt(); } if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter" && x.tagName === "INPUT") x.blur(); }; });
   $$("[data-pos-open]", el).forEach(b => b.onclick = () => openTrade(b.dataset.posOpen, $$("[data-pos-open]", b.closest("table")).map(x => x.dataset.posOpen)));
   const lt = $("#pos-lt", el); if (lt) lt.onclick = () => { posLong = !posLong; paintPos(); $("#pos-lt").focus({ preventScroll: true }); };
   const u = $("#pos-up", el); if (u) u.onclick = () => AutoReview.hasKey() ? loadPosPx(true) : AutoReview.openSettings(true);
@@ -2762,7 +2779,7 @@ function pageReports(c, banner) {
     const st = settings();
     if (tab === "setups") cards.push(groupCard("Performance by setup", groupBy(trades, t => t.ann.setup || "__none"), k => k === "__none" ? "No setup tagged" : setupName(k) || "(deleted setup)"));
     if (tab === "mistakes") {
-      cards.push(groupCard("Performance by mistake", groupBy(trades, t => (t.ann.mistakes && t.ann.mistakes.length) ? t.ann.mistakes : ["✓ No mistakes tagged"])));
+      [["買入錯誤的影響", "misBuy", "✓ 沒有標記買入錯誤"], ["賣出錯誤的影響", "misSell", "✓ 沒有標記賣出錯誤"], ["其他標籤（自動覆盤或舊標籤）", "other", "✓ 沒有其他標籤"]].forEach(([h, k, no]) => { if (k !== "other" || trades.some(t => misOf(t.ann, k, st).length)) cards.push(groupCard(h, groupBy(trades, t => { const m = misOf(t.ann, k, st); return m.length ? m : [no]; }))); });
       cards.push(groupCard("Followed plan vs broke plan", groupBy(trades, t => t.ann.followed === true ? "Followed plan" : t.ann.followed === false ? "Broke plan" : "Not marked", ["Followed plan", "Broke plan", "Not marked"])));
     }
     if (tab === "time") {
@@ -2788,7 +2805,7 @@ function pageReports(c, banner) {
       if (!withR.length) cards.push({ html: `<div class="card empty"><h2>No R-multiples yet</h2><p>Set a default initial risk (in points) in <a href="#config">Settings</a>, or enter the initial risk on each trade.</p></div>`, draw: () => {} });
       else cards.push(groupCard("Distribution by R-multiple (count of trades = table)", groupBy(withR, t => B.find(b => t.r < b[0] || (b[0] === Infinity))[1], B.map(b => b[1]))));
     }
-    if (tab === "emotion") cards.push(groupCard("By emotion at entry", groupBy(trades, t => t.ann.emotion || "Not marked", [...st.emotions, "Not marked"])));
+    if (tab === "emotion") cards.push(groupCard("By emotion at entry", groupBy(trades, t => t.ann.emotion || "Not marked", [...new Set([...st.feels, ...trades.map(t => t.ann.emotion).filter(Boolean), "Not marked"])])));
     body = `<div class="grid ${cards.length > 1 ? "g-2" : ""}">${cards.map(x => x.html).join("")}</div>`;
     draws.push(...cards.map(x => x.draw));
   }
@@ -3174,16 +3191,15 @@ function pageConfig(c) {
       <div class="row"><label class="f">Account currency<select class="inp" id="cfg-cur">${Object.entries(CURRENCIES).map(([k, v]) => `<option value="${k}" ${(st.currency || "USD") === k ? "selected" : ""}>${k} (${esc(v.sym.trim())}) ${esc(v.name)}</option>`).join("")}<option value="CUSTOM" ${st.currency === "CUSTOM" ? "selected" : ""}>Other (custom symbol)</option></select></label>
       <label class="f" style="${st.currency === "CUSTOM" ? "" : "display:none"}">Symbol<input class="inp" id="cfg-cursym" style="width:90px" maxlength="5" value="${esc((st.currencySym || "").trim())}" placeholder="e.g. kr"></label></div>
     </div></div>
-    <div class="card"><div class="card-h"><h3>Mistake tags</h3></div><div class="card-b"><label class="f">One per line<textarea id="cfg-mistakes" style="min-height:170px">${esc(st.mistakes.join("\n"))}</textarea></label></div></div>
-    <div class="card"><div class="card-h"><h3>Emotion tags</h3></div><div class="card-b"><label class="f">One per line<textarea id="cfg-emotions" style="min-height:110px">${esc(st.emotions.join("\n"))}</textarea></label></div></div>
+    <div class="card"><div class="card-h"><h3>錯誤標籤</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px"><label class="f">買入錯誤（每行一個）<textarea id="cfg-misbuy" style="min-height:130px">${esc(st.misBuy.join("\n"))}</textarea></label><label class="f">賣出錯誤（每行一個）<textarea id="cfg-missell" style="min-height:96px">${esc(st.misSell.join("\n"))}</textarea></label></div></div>
+    <div class="card"><div class="card-h"><h3>情緒標籤</h3></div><div class="card-b"><label class="f">每行一個，用於每日心情和入場情緒<textarea id="cfg-emotions" style="min-height:130px">${esc(st.feels.join("\n"))}</textarea></label></div></div>
     </div>
   </div>`;
   drawCloudCard();
   [["#cfg-pf", "account"], ["#cfg-rp", "rPct"]].forEach(([q, k]) => { $(q, c).onchange = e => { const v = parseFloat(e.target.value.replace(/[^0-9.]/g, "")); if (!(v > 0) || (k === "rPct" && v > 100)) { UI.toast("請輸入大於 0 的數字"); render(); return; } AutoReview.setCfg({ [k]: v }); recompute(); UI.toast("已儲存，所有交易的 R 已更新"); }; });
   $("#cfg-cur", c).onchange = e => { saveSettingsPatch({ currency: e.target.value }); UI.toast("Saved"); render(); };
   $("#cfg-cursym", c).onchange = e => { const v = e.target.value.trim(); saveSettingsPatch({ currencySym: v ? (/^[A-Za-z]+$/.test(v) ? v + " " : v) : "" }); UI.toast("Saved"); render(); };
-  $("#cfg-mistakes", c).onchange = e => { saveSettingsPatch({ mistakes: e.target.value.split("\n").map(s => s.trim()).filter(Boolean) }); UI.toast("Saved"); };
-  $("#cfg-emotions", c).onchange = e => { saveSettingsPatch({ emotions: e.target.value.split("\n").map(s => s.trim()).filter(Boolean) }); UI.toast("Saved"); };
+  [["#cfg-misbuy", "misBuy"], ["#cfg-missell", "misSell"], ["#cfg-emotions", "feels"]].forEach(([q, k]) => { $(q, c).onchange = e => { saveSettingsPatch({ [k]: [...new Set(e.target.value.split("\n").map(s => s.trim()).filter(Boolean))] }); UI.toast("Saved"); }; });
   if ($("#cfg-ac", c)) $("#cfg-ac", c).onchange = e => { saveSettingsPatch({ autocorrect: e.target.checked }); UI.toast(e.target.checked ? "Autocorrect on" : "Autocorrect off"); };
   $("#cfg-backup", c).onclick = exportBackup;
   $("#cfg-csv", c).onclick = () => exportTradesCSV(App.allTrades);
@@ -3370,8 +3386,8 @@ function openTrade(id, list) {
     ${setup && rulesOf(setup).length ? `<div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Setup rules met</span>${AutoReview.rulesBar(t, a, setup)}${rulesOf(setup).map((r, i) => `<label class="row small" style="gap:8px;font-weight:500;align-items:flex-start"><input type="checkbox" data-rule="${r.id}" ${(a.rules || []).includes(r.id) || (a.rules || []).includes(i) ? "checked" : ""} style="margin-top:3px"> <span>${esc(r.text)}${AutoReview.ruleHintHtml(a, setup, i)}</span></label>`).join("")}</div>` : ""}
     <div class="row"><span class="small" style="font-weight:600;color:var(--text-2)">Followed my plan?</span><div class="yn"><button class="y ${a.followed === true ? "on" : ""}" data-fol="1">Yes</button><button class="n ${a.followed === false ? "on" : ""}" data-fol="0">No</button></div>
       <span class="spacer"></span><label class="row small" style="font-weight:600;color:var(--text-2);gap:8px">Grade<select class="sel" id="tr-grade" style="min-width:90px">${["", ...GRADES].map(g => `<option value="${g}" ${(gradeOf(a) || "") === g ? "selected" : ""}>${g || "—"}</option>`).join("")}</select></label></div>
-    <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Mistakes</span><div>${st.mistakes.map(m => `<span class="chip sel-chip m ${(a.mistakes || []).includes(m) ? "on" : ""}" data-mis="${esc(m)}">${esc(m)}</span>`).join("")}</div></div>
-    <div class="row"><label class="f" style="flex:1">Emotion at entry<select class="sel" id="tr-emo"><option value="">—</option>${st.emotions.map(e => `<option value="${esc(e)}" ${a.emotion === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></label></div>
+    ${[["買入錯誤", "misBuy", st.misBuy], ["賣出錯誤", "misSell", st.misSell], ["其他標籤（自動覆盤或舊標籤）", "other", misOf(a, "other", st)]].map(([l, k, L]) => L.length ? `<div class="f" data-misg="${k}"><span class="small" style="font-weight:600;color:var(--text-2)">${l}${k === "other" ? "" : ' <span class="muted" style="font-weight:500">可選多項</span>'}</span><div>${L.map(m => `<button type="button" class="chip sel-chip m ${(a.mistakes || []).includes(m) ? "on" : ""}" aria-pressed="${(a.mistakes || []).includes(m)}" data-mis="${esc(m)}">${esc(m)}</button>`).join("")}</div></div>` : "").join("")}
+    <div class="row"><label class="f" style="flex:1">Emotion at entry<select class="sel" id="tr-emo"><option value="">—</option>${withOld(st.feels, a.emotion).map(e => `<option value="${esc(e)}" ${a.emotion === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></label></div>
     <label class="f">Notes<textarea id="tr-notes" placeholder="Why did I take it? What did I see on the chart? What would I do differently?">${esc(a.notes || "")}</textarea></label>
     <div class="f" id="tr-shot" hidden></div>
     <div class="f"><span class="small" style="font-weight:600;color:var(--text-2)">Executions</span><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Side</th><th class="r">Qty</th><th class="r">Price</th><th>Order #</th></tr></thead><tbody>
@@ -3390,7 +3406,7 @@ function openTrade(id, list) {
   $$("[data-rule]").forEach(cb => cb.onchange = () => { saveAnn(t, { rules: $$("[data-rule]").filter(x => x.checked).map(x => x.dataset.rule) }); });
   $$("[data-fol]").forEach(b => b.onclick = () => { const v = b.dataset.fol === "1"; const nv = a.followed === v ? null : v; saveAnn(t, { followed: nv }, true); recomputeSoft(); openTrade(t.id); });
   $("#tr-grade").onchange = e => { saveAnn(t, { grade: e.target.value || null, rating: null }, true); recomputeSoft(); };
-  $$("[data-mis]").forEach(ch => ch.onclick = () => { ch.classList.toggle("on"); saveAnn(t, { mistakes: $$("[data-mis].on").map(x => x.dataset.mis) }); after(); });
+  $$("[data-mis]").forEach(ch => ch.onclick = () => { ch.setAttribute("aria-pressed", ch.classList.toggle("on")); saveAnn(t, { mistakes: [...new Set($$("[data-mis].on").map(x => x.dataset.mis))] }); after(); });
   $("#drawer [data-cls]").onchange = e => { setClass(t.symbol, e.target.value); if (App.trades.some(x => x.id === t.id)) openTrade(t.id); else closeDrawer(); };
   $("#tr-emo").onchange = e => { saveAnn(t, { emotion: e.target.value || null }); after(); };
   $("#tr-notes").oninput = e => saveAnn(t, { notes: e.target.value });
