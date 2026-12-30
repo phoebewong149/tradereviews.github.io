@@ -2403,7 +2403,7 @@ function paintPos() {
   });
   $$("[data-pos-whyx]", el).forEach(x => { x.oninput = () => { whyEdit = x; clearTimeout(whyTimer); whyTimer = setTimeout(commitWhy, 1000); }; x.onchange = () => { whyEdit = x; commitWhy(); }; });
   $$("[data-pos-px]", el).forEach(x => x.onchange = () => save(x, x.dataset.posPx, v => ({ px: v ? { p: v, at: nyToday() } : null }), "已儲存現價"));
-  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (stopEdit === x) { clearTimeout(stopTimer); stopEdit = null; paintStopSt(); } if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter" && x.tagName === "INPUT") x.blur(); }; });
+  $$(".pos-in", el).forEach(x => { x.onblur = () => { if (stopEdit === x) { commitStop(); paintStopSt(); } if (el.dataset.wait) setTimeout(paintPos, 0); }; x.onkeydown = e => { if (e.key === "Enter" && x.tagName === "INPUT") x.blur(); }; });
   $$("[data-pos-open]", el).forEach(b => b.onclick = () => openTrade(b.dataset.posOpen, $$("[data-pos-open]", b.closest("table")).map(x => x.dataset.posOpen)));
   const lt = $("#pos-lt", el); if (lt) lt.onclick = () => { posLong = !posLong; paintPos(); $("#pos-lt").focus({ preventScroll: true }); };
   const u = $("#pos-up", el); if (u) u.onclick = () => AutoReview.hasKey() ? loadPosPx(true) : AutoReview.openSettings(true);
