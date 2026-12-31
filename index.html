@@ -1401,7 +1401,7 @@ const DEFAULT_SETTINGS = {
 
 /* 情緒和錯誤選單（可在「設定」修改）。交易的錯誤標籤全部存在 ann.mistakes，按清單分為買入、賣出和其他 */
 DEFAULT_SETTINGS.feels = ["Euphoric", "FOMO", "Calm", "Fearful", "Panic"];
-DEFAULT_SETTINGS.misBuy = ["Extended from 10 EMA", "No weekly base", "Stop loss too wide", "Stop loss too tight", "Moved stop to breakeven too early"];
+DEFAULT_SETTINGS.misBuy = ["Extended from 10 EMA", "No weekly base", "Stop loss too wide", "Stop loss too tight", "Moved stop to breakeven too early", "Buy when 50MA ATR > 4"];
 DEFAULT_SETTINGS.misSell = ["Sold too early / sold all profitable position above 10 EMA", "Sold too late", "Did not follow stop loss"];
 const misOf = (ann, k, st = settings()) => (ann.mistakes || []).filter(m => k === "other" ? !st.misBuy.includes(m) && !st.misSell.includes(m) : st[k].includes(m));
 const withOld = (list, v) => v && !list.includes(v) ? [...list, v] : list;   // 舊選項已用過的，仍然顯示
@@ -2386,7 +2386,7 @@ function openSplit(id) {
   paint(p.sp ? "" : '[data-sq="0"]');
 }
 /* 止蝕理由：存於 ann.cw；選「其他」後可自由輸入，未輸入前存為「其他」 */
-const STOP_WHY = ["Trail 20 EMA", "50 SMA", "Breakeven", "Previous swing low", "Low of Day", "Breakout Day Low"], WHY_X = "其他";
+const STOP_WHY = ["Trail 10 EMA", "Trail 20 EMA", "50 SMA", "Breakeven", "Previous swing low", "Low of Day", "Breakout Day Low"], WHY_X = "其他";
 function whyHtml(t) {
   const w = (App.annMap[t.id] || {}).cw || "", o = !!w && !STOP_WHY.includes(w);
   return `<select class="sel pos-in pos-why" data-pos-why="${t.id}" aria-label="${esc(t.symbol)} 止蝕理由"><option value="">選擇止蝕理由</option>${STOP_WHY.map(k => `<option ${w === k ? "selected" : ""}>${k}</option>`).join("")}<option value="${WHY_X}" ${o ? "selected" : ""}>其他（自行輸入）</option></select><input class="inp pos-in pos-why" data-pos-whyx="${t.id}" maxlength="80" autocomplete="off" placeholder="輸入止蝕理由" aria-label="${esc(t.symbol)} 其他止蝕理由" value="${o && w !== WHY_X ? esc(w) : ""}" ${o ? "" : "hidden"}>`;
