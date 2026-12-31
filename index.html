@@ -1140,18 +1140,37 @@ const Cloud = window.Cloud = (() => {
   const syncKey = () => "tj.cloud.last." + (user ? user.id : "");
   const loadDirty = () => { try { return new Set(JSON.parse(ls.get(dirtyKey()) || "[]")); } catch { return new Set(); } };
   const saveDirty = d => ls.set(dirtyKey(), JSON.stringify([...d]));
-  const waiting = () => user ? loadDirty().size : early.size;
+  const allDirty = () => new Set([...loadDirty(), ...mine]);
+  const waiting = () => user ? allDirty().size : early.size;
+  /* 同一瀏覽器開多個分頁：待上載清單是共用的，但每個分頁只上載自己的改動，否則舊分頁會用舊資料蓋過新改動。
+     mine：這個分頁改過的項目；left：開啟時已在等候上載的項目；other：其他分頁改過的項目和收到的時間（20 秒仍未上載便代為上載） */
+  const mine = new Set(), left = new Set(), other = new Map();
+  const toUpload = () => new Set([...allDirty()].filter(k => mine.has(k) || left.has(k) || (other.has(k) && Date.now() - other.get(k) > 20000)));
+  const tabs = on && "BroadcastChannel" in window ? new BroadcastChannel("tj.tabs") : null;
+  let redraw = false;
+  function drawLater() {
+    const a = document.activeElement; // 正在打字時先不重畫
+    if (a && a.closest("main") && a.matches("input:not([type=file]), textarea, select")) { if (!redraw) { redraw = true; a.addEventListener("blur", () => setTimeout(() => { redraw = false; drawLater(); }, 150), { once: true }); } return; }
+    Store.notify("all");
+  }
+  let drawT = null;
+  if (tabs) tabs.onmessage = ({ data: m }) => {
+    if (!user || !opened || leaving || m.user !== user.id || mine.has(m.key)) return;
+    left.delete(m.key); other.set(m.key, Date.now()); Store.applyRemote(m.key, m.val);
+    clearTimeout(drawT); drawT = setTimeout(drawLater, 200);
+    if (!timer) timer = setTimeout(flush, 3000);
+  };
   function setStatus(s) {
     status = s; if (s === "ok") lastOk = new Date();
     const el = document.getElementById("cloud-status"); if (el) el.textContent = { off: "", ok: "☁ 已同步", sync: "☁ 同步中…", err: "☁ 未能同步，會自動重試" }[s] || "";
     window.dispatchEvent(new Event("cloudstatus"));
   }
   const settle = () => { if (status !== "err") setStatus(waiting() ? "sync" : "ok"); };
-  function queue(key) {
+  function queue(key, val) {
     if (!on || leaving) return;
     edits.set(key, (edits.get(key) || 0) + 1);
     if (key.startsWith("day:") && !jOnly) jEdit(key, "*");
-    if (user) { const d = loadDirty(); d.add(key); saveDirty(d); if (opened && status === "ok") setStatus("sync"); } else early.add(key);
+    if (user) { mine.add(key); const d = loadDirty(); d.add(key); saveDirty(d); if (tabs) try { tabs.postMessage({ user: user.id, key, val }); } catch (e) { console.warn("tabs", e); } if (opened && status === "ok") setStatus("sync"); } else early.add(key);
     clearTimeout(timer); timer = setTimeout(flush, 1500);
   }
   async function serialize(key, val) {
@@ -1210,8 +1229,8 @@ const Cloud = window.Cloud = (() => {
   /* 立即上載某一日，再從雲端讀回來核對 */
   async function saveDayNow(date) {
     const key = "day:" + date; if (!user || !opened) return false;
-    for (let i = 0; i < 60 && loadDirty().has(key); i++) { if (busy) { await new Promise(r => setTimeout(r, 300)); continue; } await flush(); if (status === "err") return false; }
-    if (loadDirty().has(key)) return false;
+    for (let i = 0; i < 60 && allDirty().has(key); i++) { if (busy) { await new Promise(r => setTimeout(r, 300)); continue; } await flush(); if (status === "err") return false; }
+    if (allDirty().has(key)) return false;
     try { const x = (await get(sb.from(TBL).select("value,deleted").eq("key", key)))[0], a = x && !x.deleted && x.value && x.value.journal || {}, b = (Store.state.days[date] || {}).journal || {}; return ["plan", "review", "events", "traders", "tview"].every(f => (a[f] || "") === (b[f] || "")); } catch { return false; }
   }
   const get = async q => { const { data, error } = await q; if (error) throw error; return data; };
@@ -1224,9 +1243,10 @@ const Cloud = window.Cloud = (() => {
   const heavy = k => /^(gal|shot|file):/.test(k);
   const batches = (keys, n) => { const out = []; let cur = []; for (const k of keys) { if (heavy(k)) out.push([k]); else { cur.push(k); if (cur.length === n) { out.push(cur); cur = []; } } } if (cur.length) out.unshift(cur); return out; };
   async function flush() {
+    clearTimeout(timer); timer = null;
     if (!user || !opened) return true;
     if (busy) { clearTimeout(timer); timer = setTimeout(flush, 1000); return false; }
-    const dirty = loadDirty(); if (!dirty.size) { settle(); return true; }
+    const dirty = toUpload(); if (!dirty.size) { settle(); if (waiting()) timer = setTimeout(flush, 3000); return true; }
     busy = true; setStatus("sync"); let ok = true;
     try {
       for (const keys of batches([...dirty], 20)) {
@@ -1236,14 +1256,14 @@ const Cloud = window.Cloud = (() => {
         const done = await get(sb.from(TBL).upsert(rows, { onConflict: "user_id,key" }).select("key,updated_at"));
         (done || []).forEach(x => seen.set(x.key, x.updated_at));
         const st = rows.find(x => x.key === "settings"); if (st) await Store.meta("settingsBase", JSON.parse(JSON.stringify(st.value)));
-        const d = loadDirty(), je = loadJE(); keys.forEach(k => { if (edits.get(k) === ver.get(k)) { d.delete(k); delete je[k]; } }); saveDirty(d); ls.set(JE, JSON.stringify(je));
+        const d = loadDirty(), je = loadJE(); keys.forEach(k => { if (edits.get(k) === ver.get(k)) { d.delete(k); mine.delete(k); left.delete(k); other.delete(k); delete je[k]; } }); saveDirty(d); ls.set(JE, JSON.stringify(je));
         window.dispatchEvent(new Event("cloudstatus"));
       }
       lastErr = ""; status = "sync"; settle();
     } catch (e) { ok = false; console.warn("sync push", e); lastErr = "上載失敗"; setStatus("err"); clearTimeout(timer); timer = setTimeout(flush, 15000); }
     busy = false;
-    if (ok && loadDirty().size) { clearTimeout(timer); timer = setTimeout(flush, 300); }
-    return ok && !loadDirty().size;
+    if (ok && waiting()) { clearTimeout(timer); timer = setTimeout(flush, toUpload().size ? 300 : 3000); }
+    return ok && !toUpload().size;
   }
   /* 先讀「哪些項目有更新」，再分批下載內容。每次由上次的位置前 60 秒重讀，避免漏掉剛好同一時間寫入的項目 */
   const pull = () => pulling = pulling || pullNow().finally(() => { pulling = null; });
@@ -1258,13 +1278,13 @@ const Cloud = window.Cloud = (() => {
         const end = data.length ? data[data.length - 1].updated_at : null;
         if (data.length < 1000 || end === from) break; from = end;
       }
-      let changed = false; const take = (k, v, at) => { if (!loadDirty().has(k)) { Store.applyRemote(k, v); changed = true; } seen.set(k, at); };
+      let changed = false; const take = (k, v, at) => { if (!allDirty().has(k)) { Store.applyRemote(k, v); changed = true; } seen.set(k, at); };
       const live = []; for (const r of changedRows.values()) if (r.deleted) take(r.key, null, r.updated_at); else live.push(r.key);
       let got = 0;
       for (const keys of batches(live, 50)) {
         for (const r of await get(sb.from(TBL).select("key,value,deleted,updated_at").in("key", keys))) {
           if (r.key === "settings" && !r.deleted) {
-            if (loadDirty().has("settings")) continue; // 上載時會合併
+            if (allDirty().has("settings")) continue; // 上載時會合併
             await Store.meta("settingsBase", r.value);
           }
           take(r.key, r.deleted ? null : r.value, r.updated_at);
@@ -1283,7 +1303,7 @@ const Cloud = window.Cloud = (() => {
     for (;;) { const data = await get(sb.from(TBL).select("key").gt("key", after).order("key").limit(1000)); data.forEach(r => remote.add(r.key)); if (data.length < 1000) break; after = data[data.length - 1].key; }
     const d = new Set(), had = Store.state.settings; // 雲端已有的項目以雲端為準
     for (const [k] of Store.localEntries()) if (!remote.has(k)) d.add(k);
-    saveDirty(d);
+    saveDirty(d); d.forEach(k => left.add(k));
     if (!await pull()) throw new Error("pull");
     if (had && remote.has("settings")) { const m = mergeSettings(null, had, Store.state.settings, false); if (!same(m, Store.state.settings)) { Store.saveSettings(m); Store.notify("all"); } }
   }
@@ -1334,7 +1354,7 @@ const Cloud = window.Cloud = (() => {
     }
     user = u; ls.set(OWNER, u.id); cursor = ls.get(syncKey()); setStatus("sync");
     const known = !!cursor, show = () => { opened = true; pub.load(true); const g = document.getElementById("login-gate"); if (g) g.style.display = "none"; };
-    if (known) { const d = loadDirty(); early.forEach(k => d.add(k)); saveDirty(d); early.clear(); show(); await pull(); await flush(); return; }
+    if (known) { const d = loadDirty(); early.forEach(k => { d.add(k); mine.add(k); }); saveDirty(d); d.forEach(k => left.add(k)); early.clear(); show(); await pull(); await flush(); return; }
     gate("下載你的資料中…", "wait");
     try { await firstSync(); early.clear(); show(); await flush(); if (!ls.get(syncKey())) await pull(); }
     catch (e) { console.warn(e); user = null; setStatus("err"); gate("未能下載你的資料。你的雲端資料沒有改動，請檢查網絡後重試。", "retry"); }
@@ -1376,7 +1396,7 @@ const Cloud = window.Cloud = (() => {
     if (!await syncNow() && waiting() && !confirm(`還有 ${waiting()} 項改動未上載到雲端。現在登出會失去這些改動。仍然登出嗎？`)) return;
     await wipeLocal(); try { await sb.auth.signOut({ scope: "local" }); } catch {} location.reload();
   }
-  return { pub, saveJournal, saveDayNow, mergeDay, queue, start, signOut, pull, flush, syncNow, waiting, mergeSettings, has: k => opened && !loadDirty().has(k), get info() { return { status, lastOk, lastErr }; }, get enabled() { return on; }, get user() { return opened ? user : null; } };
+  return { pub, saveJournal, saveDayNow, mergeDay, queue, start, signOut, pull, flush, syncNow, waiting, mergeSettings, has: k => opened && !allDirty().has(k), get info() { return { status, lastOk, lastErr }; }, get enabled() { return on; }, get user() { return opened ? user : null; } };
 })();
 
 /* ===== App ===== */
