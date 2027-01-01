@@ -2227,9 +2227,9 @@ function openPositions() {
 const pxNum = v => (+v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 });
 let posQ = {}, posBusy = "", posMsg = "", posLong = false;   // posLong：長線倉位是否展開，預設收起
 /* 倉位計算機：股數 = 組合總值 × 風險 % ÷ 每股止蝕距離，向下取整。只計算，不儲存、不改 1R 設定 */
-const CALC_RISK = [0.2, 0.3, 0.4, 0.5], CALC_ACCT = 30000;   // 預設組合總值，與「設定」的 1R 分開
+const CALC_RISK = [0.2, 0.3, 0.4, 0.5];
 let calcRisk = null;   // 打開計算機時的持倉風險
-let calcIn = { e: "", s: "", d: "", a: "", c: "USD" };   // d：手動輸入的 ADR %
+let calcIn = { e: "", s: "", d: "", a: "", c: "USD" }, calcBase = null;   // d：手動輸入的 ADR %；calcBase：上次打開時「設定」的組合總值
 /* 做多入場規則：止蝕幅度不可超過 5%，並且要少於半個 ADR。用未四捨五入的數值比較；沒有 ADR 時只核對 5% 上限 */
 const SL_CAP = 5;
 function slCheck(entry, stop, adr) {
@@ -2261,7 +2261,9 @@ function calcOut() {
     <div class="small muted">股數向下取整，所以實際止蝕金額不會超過上限。未計佣金和跳空。${hk ? "港股要再按每手股數向下調整；匯率 1 美元 = 7.8 港元。" : ""}</div>`;
 }
 function openCalc() {
-  if (!calcIn.a) calcIn.a = String(CALC_ACCT);
+  /* 組合總值預設跟隨「設定」。在計算機臨時改過的數字會保留，直至重新載入或「設定」有改動 */
+  const acct = portOf(), nA = () => parseFloat(String(calcIn.a).replace(/,/g, "")); if (calcBase !== acct || !(nA() > 0)) calcIn.a = String(acct); calcBase = acct;
+  const hint = () => { const o = $("#pc-ah"); if (o) o.innerHTML = nA() === acct ? "跟隨「設定」" : `<button type="button" class="lnk" id="pc-ar">用回設定 ${acct.toLocaleString("en-US")}</button>`; const b = $("#pc-ar"); if (b) b.onclick = () => { const i = $('[data-pc="a"]'); i.value = calcIn.a = String(acct); $("#pc-out").innerHTML = calcOut(); hint(); i.focus(); }; };
   calcRisk = riskNow();
   /* 未打開過「今日日誌」時，先讀已儲存的股價，否則 Portfolio Heat 會偏低 */
   (async () => {
@@ -2270,9 +2272,9 @@ function openCalc() {
     if (need.length) { calcRisk = riskNow(); const o = $("#pc-out"); if (o) o.innerHTML = calcOut(); }
   })().catch(() => {});
   const f = (k, l, p) => `<label class="f">${l}<input class="inp" inputmode="decimal" autocomplete="off" data-pc="${k}" value="${esc(calcIn[k])}" placeholder="${p}"></label>`;
-  openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("d", "ADR %（手動輸入）", "例如 6")}${f("a", "組合總值（USD$）", "30000")}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
-  $$("[data-pc]").forEach(x => x.oninput = () => { calcIn[x.dataset.pc] = x.value; $("#pc-out").innerHTML = calcOut(); });
-  $('[data-pc="e"]').focus();
+  openModal("倉位計算機", `<div class="pc-in">${f("e", "入場價", "例如 100")}${f("s", "止蝕價", "例如 95")}${f("d", "ADR %（手動輸入）", "例如 6")}${f("a", "組合總值（USD$）", String(acct)).replace("</label>", `<small id="pc-ah" class="muted"></small></label>`)}<label class="f">股價貨幣<select class="sel" data-pc="c"><option value="USD">USD$ 美股</option><option value="HKD"${calcIn.c === "HKD" ? " selected" : ""}>HKD$ 港股</option></select></label></div><div id="pc-out" aria-live="polite" style="display:flex;flex-direction:column;gap:12px">${calcOut()}</div>`);
+  $$("[data-pc]").forEach(x => x.oninput = () => { calcIn[x.dataset.pc] = x.value; $("#pc-out").innerHTML = calcOut(); if (x.dataset.pc === "a") hint(); });
+  hint(); $('[data-pc="e"]').focus();
 }
 /* 同一日買入（做空則是沽出）合併為一批：股數和平均成交價 */
 function posLots(t) {
